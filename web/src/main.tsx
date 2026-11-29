@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles.css";
 
 const API = "/api/v1/runs";
-type Status = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+type Status = "queued" | "running" | "paused" | "succeeded" | "failed" | "cancelled";
 type Engine = "hardening" | "fixed" | "adaptive";
 type Task = "records" | "vehicles";
 type Run = {
@@ -18,15 +18,25 @@ type Run = {
   };
 };
 type RunEvent = { seq: number; kind: string; time: number; data: Record<string, unknown> };
+type Benchmark = {
+  manifest: { mode: string; repeats: number };
+  summary: Record<string, {
+    attempts: number; completed: number; external_tests_passed: number; external_tests_expected: number;
+    median_ms: number; p95_ms: number; input_tokens: number | null; output_tokens: number | null;
+  }>;
+};
 
 const engines = { hardening: "自研 Orchestrator", fixed: "固定 LangGraph", adaptive: "自适应 Agent" };
 const tasks = { records: "任务记录", vehicles: "车辆预约" };
-const statusText = { queued: "排队中", running: "运行中", succeeded: "验收通过", failed: "未通过", cancelled: "已取消" };
+const statusText = { queued: "排队中", running: "运行中", paused: "等待审批", succeeded: "验收通过", failed: "未通过", cancelled: "已取消" };
 const eventLabels: Record<string, string> = {
   queued: "任务已入队", running: "Worker 已领取", node_started: "节点开始",
   node_finished: "节点完成", independent_acceptance: "独立验收", succeeded: "交付通过", failed: "运行未通过",
   plan_created: "任务计划", subagent_result: "审阅证据", repair_started: "开始修复", repair_finished: "修复验收",
   repair_rejected: "修复候选被拒绝", tool_finished: "工具调用", model_call: "模型调用",
+  approval: "审批已提交", paused: "候选等待审批", recovered: "运行已接管",
+  cancel_requested: "取消已请求", cancelled: "已取消", project_context: "仓库检索", plan_revised: "计划已修订",
+  model_call_started: "模型请求发出",
 };
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
@@ -45,6 +55,8 @@ function App() {
   const [task, setTask] = useState<Task>("records");
   const [engine, setEngine] = useState<Engine>("fixed");
   const [repairDemo, setRepairDemo] = useState(false);
+  const [requireApproval, setRequireApproval] = useState(false);
+  const [benchmark, setBenchmark] = useState<Benchmark | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const active = runs.find((run) => run.id === selected);
@@ -58,6 +70,7 @@ function App() {
       void refresh().catch((err: Error) => setError(err.message));
     }
     poll();
+    void json<Benchmark | null>("/api/v1/benchmark").then(setBenchmark).catch(() => setBenchmark(null));
     const timer = window.setInterval(poll, 5000);
     return () => window.clearInterval(timer);
   }, []);
@@ -71,6 +84,8 @@ function App() {
       setEvents((existing) => existing.some((event) => event.seq === item.seq) ? existing : [...existing, item]);
       if (["succeeded", "failed", "cancelled"].includes(item.kind)) {
         stream.close();
+      }
+      if (["succeeded", "failed", "cancelled", "paused", "running", "recovered"].includes(item.kind)) {
         void refresh().catch((err: Error) => setError(err.message));
       }
     };
@@ -85,7 +100,10 @@ function App() {
       const run = await json<{ id: string }>(API, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ engine, task, scenario: task === "records" && repairDemo ? "repair_demo" : "normal" }),
+        body: JSON.stringify({
+          engine, task, scenario: task === "records" && repairDemo ? "repair_demo" : "normal",
+          require_approval: engine === "adaptive" && requireApproval,
+        }),
       });
       await refresh();
       setSelected(run.id);
@@ -93,6 +111,19 @@ function App() {
       setError((err as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function action(name: "cancel" | "resume", approved?: boolean) {
+    setError("");
+    try {
+      await json(`${API}/${selected}/${name}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: approved === undefined ? undefined : JSON.stringify({ approved }),
+      });
+      await refresh();
+    } catch (err) {
+      setError((err as Error).message);
     }
   }
 
@@ -110,6 +141,8 @@ function App() {
         </select></label>
         {task === "records" && <label className="checkbox"><input type="checkbox" checked={repairDemo}
           onChange={(event) => setRepairDemo(event.target.checked)} />注入可复现缺陷</label>}
+        {engine === "adaptive" && <label className="checkbox"><input type="checkbox" checked={requireApproval}
+          onChange={(event) => setRequireApproval(event.target.checked)} />修复后审批</label>}
         <button type="submit" disabled={busy}>{busy ? "正在提交…" : "开始运行"}</button>
       </form>
       {error && <p role="alert" className="error">{error}</p>}
@@ -141,6 +174,13 @@ function App() {
             </div>
             {active.result?.error && <p className="error">{active.result.error}</p>}
             {active.result?.artifact && <a className="download" href={`${API}/${active.id}/artifact`}>下载验收通过的 ZIP</a>}
+            {["queued", "running", "paused"].includes(active.status) && <div className="actions">
+              {active.status === "paused" && <>
+                <button onClick={() => void action("resume", true)}>批准修复</button>
+                <button onClick={() => void action("resume", false)}>拒绝修复</button>
+              </>}
+              <button onClick={() => void action("cancel")}>取消运行</button>
+            </div>}
             <h3>执行事件</h3>
             <ol className="events">
               {events.map((item) => (
@@ -156,6 +196,19 @@ function App() {
           </>}
         </section>
       </div>
+      {benchmark && <section className="benchmark" aria-label="引擎评测">
+        <h2>引擎评测</h2>
+        <p className="muted">{benchmark.manifest.mode === "fixture" ? "离线 fixture" : "真实模型"} · 每任务重复 {benchmark.manifest.repeats} 次</p>
+        <div className="table-scroll"><table>
+          <thead><tr><th>引擎</th><th>任务</th><th>独立验收</th><th>中位时间</th><th>P95</th><th>输入 / 输出 Token</th></tr></thead>
+          <tbody>{Object.entries(benchmark.summary).map(([name, result]) => <tr key={name}>
+            <th scope="row">{name === "original" ? "原始线性流程" : engines[name as Engine] ?? name}</th>
+            <td>{result.completed} / {result.attempts}</td><td>{result.external_tests_passed} / {result.external_tests_expected}</td>
+            <td>{(result.median_ms / 1000).toFixed(2)} 秒</td><td>{(result.p95_ms / 1000).toFixed(2)} 秒</td>
+            <td>{result.input_tokens ?? "—"} / {result.output_tokens ?? "—"}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>}
     </main>
   );
 }

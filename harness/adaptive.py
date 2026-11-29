@@ -7,6 +7,7 @@ from typing import TypedDict
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 
 from app.orchestrator.state import BatchState
 from app.storage.file_store import FileStore
@@ -48,14 +49,23 @@ def reviewer(root: Path):
     return graph.compile()
 
 
-def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunRequest, emit):
+def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunRequest, emit, knowledge=None, approval=None):
     original = engine.store.output_batch_dir(batch_id)
     review_graph = reviewer(original)
 
     def plan(_state):
         batch = engine.store.load_state(batch_id)
         spec = engine.store.resolve(batch.spec_path).read_text(encoding="utf-8")
-        proposed = make_plan(engine.llm, spec)
+        project_context = None
+        if request.source_commit and knowledge:
+            commit, count = knowledge.index(request.source_commit)
+            query = " ".join(spec.splitlines()[:4])
+            matches = knowledge.search(commit, query)
+            project_context = {"snippets": matches, "verified": knowledge.recall(commit, request.task)}
+            emit("project_context", {"commit": commit, "indexed_files": count, "citations": [
+                {key: hit[key] for key in ("path", "start", "end", "digest")} for hit in matches
+            ]})
+        proposed = make_plan(engine.llm, spec, project_context)
         payload = proposed.model_dump()
         engine.store.write_json(workspace / "plan.json", payload)
         emit("plan_created", payload)
@@ -110,6 +120,17 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
                 and state.get("attempts", 0) < request.repair_limit
                 and getattr(engine.llm, "available", False) else "finish")
 
+    def after_repair(state: GraphState):
+        if request.require_approval and state.get("completed_task"):
+            return "approve"
+        return after_verify(state)
+
+    def approve(state: GraphState):
+        decision = interrupt({"candidate": state["candidate"], "attempt": state["attempts"]})
+        if decision is not True:
+            return {"completed_task": False}
+        return {}
+
     def repair(state: GraphState):
         iteration = state["attempts"] + 1
         diagnostics = state["diagnostics"]
@@ -123,6 +144,7 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         shutil.copytree(source, candidate, dirs_exist_ok=True)
         current_version = version(candidate)
         emit("repair_started", {"attempt": iteration, "workspace_version": current_version})
+        emit("plan_revised", {"revision": iteration + 1, "node": "repair", "diagnostics": diagnostics["external"]})
         update = {"attempts": iteration, "completed_task": False}
         try:
             query = json.dumps(diagnostics, ensure_ascii=False)[-3200:]
@@ -194,13 +216,15 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         return {}
 
     builder = StateGraph(GraphState)
-    for name, function in (("plan", plan), ("step", perform), ("verify", verify), ("repair", repair), ("finish", finish)):
+    for name, function in (("plan", plan), ("step", perform), ("verify", verify), ("repair", repair),
+                           ("approve", approve), ("finish", finish)):
         builder.add_node(name, function)
     builder.add_edge(START, "plan")
     builder.add_edge("plan", "step")
     builder.add_conditional_edges("step", after_step, {"step": "step", "verify": "verify"})
     builder.add_conditional_edges("verify", after_verify, {"repair": "repair", "finish": "finish"})
-    builder.add_conditional_edges("repair", after_verify, {"repair": "repair", "finish": "finish"})
+    builder.add_conditional_edges("repair", after_repair, {"repair": "repair", "finish": "finish", "approve": "approve"})
+    builder.add_edge("approve", "finish")
     builder.add_edge("finish", END)
 
     config = {"configurable": {"thread_id": batch_id}, "recursion_limit": 24}
@@ -208,11 +232,15 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         graph = builder.compile(checkpointer=saver)
         previous = graph.get_state(config)
         if not previous.values:
-            result = graph.invoke({}, config)
+            graph.invoke({}, config)
+        elif previous.interrupts:
+            if approval is not None:
+                graph.invoke(Command(resume=approval), config)
         elif previous.next:
-            result = graph.invoke(None, config)
-        else:
-            result = previous.values
+            graph.invoke(None, config)
+        snapshot = graph.get_state(config)
+        result = snapshot.values
+        waiting = bool(snapshot.interrupts)
     output = workspace / result["candidate"] if result.get("completed_task") and result.get("candidate") else original
     acceptance = Acceptance.model_validate(result["acceptance"]) if "acceptance" in result else None
-    return engine.store.load_state(batch_id), output, acceptance, result.get("initial_failure")
+    return engine.store.load_state(batch_id), output, acceptance, result.get("initial_failure"), waiting

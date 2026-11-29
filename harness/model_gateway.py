@@ -7,10 +7,10 @@ from app.adapters.openai_adapter import OpenAIAdapter
 
 
 class ProviderLedger:
-    def __init__(self, limit: int, emit, deadline: float | None = None):
+    def __init__(self, limit: int, emit, deadline: float | None = None, history=()):
         self.limit = limit
         self.emit = emit
-        self.calls: list[dict] = []
+        self.calls: list[dict] = list(history)
         self.deadline = deadline
 
     def invoke(self, method, **kwargs):
@@ -24,6 +24,7 @@ class ProviderLedger:
             kwargs["timeout"] = min(60.0, remaining)
         record = {"model": kwargs.get("model"), "ordinal": len(self.calls) + 1}
         self.calls.append(record)
+        self.emit("model_call_started", record.copy())
         try:
             response = method(**kwargs)
             usage = getattr(response, "usage", None)
@@ -59,11 +60,11 @@ class ProviderLedger:
 
 
 class MeteredAdapter(OpenAIAdapter):
-    def __init__(self, settings, limit: int, emit, deadline: float | None = None):
+    def __init__(self, settings, limit: int, emit, deadline: float | None = None, history=()):
         super().__init__(settings=settings)
         if self.available:
             self._client = self._client.with_options(max_retries=0)
-        self.ledger = ProviderLedger(limit, emit, deadline)
+        self.ledger = ProviderLedger(limit, emit, deadline, history)
 
     def _request(self, method, **kwargs):
         return self.ledger.invoke(method, **kwargs)

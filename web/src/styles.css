@@ -33,6 +33,11 @@ ul, ol { list-style: none; padding: 0; margin: 0; }
 .summary strong { font-size: 1.15rem; }
 .download { display: inline-block; margin-top: .9rem; color: #185fab; }
 .events li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); border-bottom: 1px solid #e6edf3; padding: .6rem 0; }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .9rem; }
+.benchmark { margin-top: 1rem; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin-top: .65rem; white-space: nowrap; text-align: left; }
+th, td { border-bottom: 1px solid #e6edf3; padding: .6rem .55rem; }
 time { color: #526278; font-variant-numeric: tabular-nums; }
 summary { cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f5f7f9; padding: .55rem; border-radius: 5px; }

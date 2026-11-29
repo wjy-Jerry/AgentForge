@@ -14,6 +14,8 @@ class RunRequest(BaseModel):
     engine: Engine = "fixed"
     mode: Mode = "fixture"
     spec: str | None = Field(default=None, min_length=1, max_length=48_000)
+    source_commit: str | None = Field(default=None, pattern="^[0-9a-f]{40}$")
+    require_approval: bool = False
     scenario: Literal["normal", "repair_demo"] = "normal"
     repair_limit: int = Field(default=2, ge=0, le=4)
     model_call_limit: int = Field(default=24, ge=1, le=100)
@@ -25,6 +27,8 @@ class RunRequest(BaseModel):
             raise ValueError("Fixture runs use a registered specification. Use model mode for an uploaded specification.")
         if self.scenario == "repair_demo" and (self.mode != "fixture" or self.task != "records"):
             raise ValueError("The controlled repair demo is only available for offline records.")
+        if (self.source_commit or self.require_approval) and self.engine != "adaptive":
+            raise ValueError("Project knowledge and repair approval are used by the adaptive engine.")
         return self
 
 

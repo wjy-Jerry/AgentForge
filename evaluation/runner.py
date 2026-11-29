@@ -95,7 +95,9 @@ def summarize(rows: list[dict]):
             "median_ms": statistics.median(times),
             "p95_ms": times[math.ceil(0.95 * len(times)) - 1],
             "input_tokens": token_sum("input_tokens"), "output_tokens": token_sum("output_tokens"),
-            "usage_missing_runs": sum(item is None or item["missing_usage_calls"] > 0 for item in tokens),
+            "usage_missing_runs": sum(row.get("mode", "model") == "model" and
+                                      (item is None or item["missing_usage_calls"] > 0)
+                                      for row, item in zip(attempts, tokens)),
             "repair_eligible": len(eligible),
             "repairs_succeeded": sum(row["completed"] for row in eligible),
             "repair_success_rate": sum(row["completed"] for row in eligible) / len(eligible) if eligible else None,
@@ -117,13 +119,15 @@ def run_matrix(output: Path, mode: str, engines: list[str], tasks: list[str], re
     lock = hashlib.sha256((ROOT_DIR / "requirements.txt").read_bytes()).hexdigest()
     matrix = [(number, task, engine) for number in range(1, repeats + 1) for task in tasks for engine in engines]
     random.Random(seed).shuffle(matrix)
-    config = {"mode": mode, "engines": {name: ENGINES[name] or commit for name in engines},
+    config = {"mode": mode, "engines": {name: commit if repair_demo else ENGINES[name] or commit for name in engines},
               "tasks": tasks, "repeats": repeats, "seed": seed, "repair_demo": repair_demo,
               "budget": {"wall_time_seconds": 300, "model_call_limit": 24, "adaptive_repair_limit": 2},
               "python": sys.version.split()[0], "platform": platform.platform(), "dirty": bool(status),
               "requirements_sha256": lock,
-              "package_versions": {name: importlib.metadata.version(name) for name in
-                                   ("fastapi", "pytest", "langgraph", "openai", "coverage")},
+              "package_versions": dict(sorted(
+                  (distribution.metadata["Name"].lower(), distribution.version)
+                  for distribution in importlib.metadata.distributions() if distribution.metadata["Name"]
+              )),
               "acceptance_sha256": hashlib.sha256((ROOT_DIR / "harness/acceptance.py").read_bytes()).hexdigest()}
     if mode == "model":
         config["model_settings"] = {role: getattr(settings, f"{role}_model") for role in ("design", "code", "test")}

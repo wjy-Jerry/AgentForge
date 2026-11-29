@@ -11,19 +11,31 @@ from harness.sandbox import DockerExecutor
 
 
 def work_once(store: RunStore, docker: bool = False) -> bool:
-    claimed = store.claim()
-    if claimed is None:
-        return False
-    run_id, request = claimed
-    try:
-        result = execute(request, store.root / run_id, lambda kind, data: store.emit(run_id, kind, data),
-                         sandbox=DockerExecutor() if docker else None)
-    except Exception as exc:
-        # Provider exceptions can include request details. Keep worker errors bounded and public-safe.
-        message = str(exc) if type(exc) in (ValueError, RuntimeError) else "See worker logs for details."
-        result = {"completed": False, "error": f"{type(exc).__name__}: {message[:400]}"}
-    store.finish(run_id, result)
-    return True
+    for run_id in store.pending():
+        with store.workspace_claim(run_id) as claim:
+            if claim is None:
+                continue
+            request, started, approval = claim
+
+            def cancelled():
+                return store.cancel_requested(run_id)
+
+            try:
+                if cancelled():
+                    result = {"completed": False}
+                else:
+                    result = execute(
+                        request, store.root / run_id, lambda kind, data: store.emit(run_id, kind, data),
+                        sandbox=DockerExecutor(cancelled=cancelled) if docker else None,
+                        remaining_seconds=request.wall_time_seconds - (time.time() - started),
+                        cancelled=cancelled, model_history=store.model_calls(run_id), approval=approval,
+                    )
+            except Exception as exc:
+                message = str(exc) if type(exc) in (ValueError, RuntimeError, TimeoutError) else "Execution failed."
+                result = {"completed": False, "error": f"{type(exc).__name__}: {message[:400]}"}
+            store.finish(run_id, result)
+            return True
+    return False
 
 
 def main():

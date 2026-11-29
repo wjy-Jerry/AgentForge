@@ -91,6 +91,7 @@ output/
 # Test and demo outputs
 reports/
 test-results/
+playwright-report/
 junit.xml
 
 # Node/frontend caches in case a web UI is added later

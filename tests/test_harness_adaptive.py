@@ -75,4 +75,5 @@ def test_meter_counts_provider_attempts_and_missing_usage():
                                "cached_input_tokens": None, "missing_usage_calls": 1}
     with pytest.raises(RuntimeError, match="budget"):
         adapter._request(lambda **_: pytest.fail("budget bypassed"), model="requested")
-    assert len(events) == 2 and events[0][1]["input_tokens"] == 3
+    assert [kind for kind, _ in events] == ["model_call_started", "model_call", "model_call_started", "model_call"]
+    assert events[1][1]["input_tokens"] == 3

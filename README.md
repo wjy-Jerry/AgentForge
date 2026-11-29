@@ -4,6 +4,23 @@
 
 输入 Markdown 产品规格，三个独立 Agent 依次产出概要设计、FastAPI 应用、pytest 测试。编排器管理状态、依赖、重试和手动审批；质量验证器实际启动生成应用、执行测试并检查分支覆盖率，最后提供可下载应用包。
 
+## Agent Harness 升级
+
+`feat/agent-harness` 增加自研编排器、固定 LangGraph 和自适应 LangGraph 三个运行入口。React 控制台可启动离线任务，查看计划、工具、修复和独立验收，审批候选后下载交付。独立 Benchmark 还能执行两个固定 Git 提交上的历史版本。
+
+```bash
+python -m pip install -r requirements.txt
+cd web
+npm ci
+npm run build
+cd ..
+python -m uvicorn harness.api:app --host 127.0.0.1 --port 8010
+```
+
+在第二个终端运行 `python -m harness.worker`，访问 `http://127.0.0.1:8010/`。选择“自适应 Agent”，勾选“注入可复现缺陷”，可离线重现失败、修复和复验。
+
+[Harness 开发记录、运行方式和评测命令](docs/harness-development.md)
+
 ## 架构与通信
 
 ```mermaid

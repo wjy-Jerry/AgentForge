@@ -20,7 +20,8 @@ class RunStore:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS runs (
                     id TEXT PRIMARY KEY, request TEXT NOT NULL, status TEXT NOT NULL,
-                    created REAL NOT NULL, started REAL, finished REAL, result TEXT, idempotency TEXT UNIQUE
+                    created REAL NOT NULL, started REAL, finished REAL, result TEXT, idempotency TEXT UNIQUE,
+                    cancel_requested INTEGER NOT NULL DEFAULT 0, approval INTEGER
                 );
                 CREATE TABLE IF NOT EXISTS events (
                     seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL REFERENCES runs(id),
@@ -28,6 +29,12 @@ class RunStore:
                 );
                 CREATE INDEX IF NOT EXISTS run_events ON events(run_id, seq);
             """)
+            db.execute("BEGIN IMMEDIATE")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(runs)")}
+            if "cancel_requested" not in columns:
+                db.execute("ALTER TABLE runs ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
+            if "approval" not in columns:
+                db.execute("ALTER TABLE runs ADD COLUMN approval INTEGER")
 
     @contextmanager
     def connect(self):
@@ -61,16 +68,45 @@ class RunStore:
             self._event(db, run_id, "queued", {"engine": request.engine, "task": request.task})
         return run_id
 
-    def claim(self):
+    def pending(self) -> list[str]:
         with self.connect() as db:
+            return [row["id"] for row in db.execute(
+                "SELECT id FROM runs WHERE status IN ('queued', 'running') ORDER BY created"
+            )]
+
+    @contextmanager
+    def workspace_claim(self, run_id: str):
+        """Hold an OS-backed SQLite write lock for the duration of execution."""
+        target = self.root / run_id
+        target.mkdir(parents=True, exist_ok=True)
+        lock = sqlite3.connect(target / ".worker.sqlite", timeout=0)
+        try:
+            try:
+                lock.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as exc:
+                if exc.sqlite_errorcode in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    yield None
+                    return
+                raise
+            yield self._claim(run_id)
+        finally:
+            lock.close()
+
+    def _claim(self, run_id: str):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            previous = db.execute("SELECT status FROM runs WHERE id=?", (run_id,)).fetchone()
             row = db.execute("""
-                UPDATE runs SET status='running', started=?
-                WHERE id=(SELECT id FROM runs WHERE status='queued' ORDER BY created LIMIT 1)
-                RETURNING id, request
-            """, (time.time(),)).fetchone()
+                UPDATE runs SET status='running', started=coalesce(started, ?)
+                WHERE id=? AND status IN ('queued', 'running')
+                RETURNING request, started, approval
+            """, (time.time(), run_id)).fetchone()
             if row:
-                self._event(db, row["id"], "running", {})
-                return row["id"], RunRequest.model_validate_json(row["request"])
+                kind = "recovered" if previous["status"] == "running" else "running"
+                self._event(db, run_id, kind, {})
+                return RunRequest.model_validate_json(row["request"]), row["started"], (
+                    bool(row["approval"]) if row["approval"] is not None else None
+                )
         return None
 
     def emit(self, run_id: str, kind: str, data: dict):
@@ -78,12 +114,55 @@ class RunStore:
             self._event(db, run_id, kind, data)
 
     def finish(self, run_id: str, result: dict):
-        status = "succeeded" if result.get("completed") else "failed"
         with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()
+            if row["cancel_requested"]:
+                status = "cancelled"
+                result = {"completed": False, "reason": "cancelled"}
+            else:
+                status = "paused" if result.get("waiting_approval") else ("succeeded" if result.get("completed") else "failed")
             changed = db.execute("UPDATE runs SET status=?, result=?, finished=? WHERE id=? AND status='running'",
-                                 (status, json.dumps(result, ensure_ascii=False), time.time(), run_id))
+                                 (status, json.dumps(result, ensure_ascii=False), None if status == "paused" else time.time(), run_id))
             if changed.rowcount:
                 self._event(db, run_id, status, {"result": result})
+
+    def cancel_requested(self, run_id: str) -> bool:
+        with self.connect() as db:
+            return bool(db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()[0])
+
+    def cancel(self, run_id: str) -> bool:
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            changed = db.execute("""
+                UPDATE runs SET cancel_requested=1,
+                    finished=CASE WHEN status IN ('queued','paused') THEN ? ELSE finished END,
+                    status=CASE WHEN status IN ('queued','paused') THEN 'cancelled' ELSE status END
+                WHERE id=? AND status IN ('queued','running','paused') AND cancel_requested=0
+                RETURNING status
+            """, (time.time(), run_id)).fetchone()
+            if changed:
+                self._event(db, run_id, "cancelled" if changed["status"] == "cancelled" else "cancel_requested", {})
+                return True
+        return False
+
+    def resume(self, run_id: str, approved: bool) -> bool:
+        with self.connect() as db:
+            changed = db.execute("UPDATE runs SET status='queued', approval=? WHERE id=? AND status='paused'",
+                                 (int(approved), run_id))
+            if changed.rowcount:
+                self._event(db, run_id, "approval", {"approved": approved})
+                return True
+        return False
+
+    def model_calls(self, run_id: str):
+        with self.connect() as db:
+            attempts = {}
+            for row in db.execute("SELECT data FROM events WHERE run_id=? "
+                                  "AND kind IN ('model_call_started','model_call') ORDER BY seq", (run_id,)):
+                data = json.loads(row[0])
+                attempts[data["ordinal"]] = data
+            return list(attempts.values())
 
     @staticmethod
     def _entry(row):

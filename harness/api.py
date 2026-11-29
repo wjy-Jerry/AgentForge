@@ -8,12 +8,18 @@ from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
 
 from harness.contracts import RunRequest
 from harness.persistence import RunStore
 
 
-def create_app(root: Path):
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    approved: bool
+
+
+def create_app(root: Path, benchmark: Path | None = None):
     app = FastAPI(title="Agent Harness")
     store = RunStore(root)
 
@@ -42,6 +48,27 @@ def create_app(root: Path):
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str):
         return require_run(run_id)
+
+    @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
+    def cancel_run(run_id: str):
+        require_run(run_id)
+        if not store.cancel(run_id):
+            raise HTTPException(409, "Run is already terminal or cancellation is already pending.")
+        return {"id": run_id, "status": "accepted"}
+
+    @app.post("/api/v1/runs/{run_id}/resume", status_code=202)
+    def resume_run(run_id: str, decision: Approval):
+        require_run(run_id)
+        if not store.resume(run_id, decision.approved):
+            raise HTTPException(409, "Run is not awaiting approval.")
+        return {"id": run_id, "status": "accepted"}
+
+    @app.get("/api/v1/benchmark")
+    def latest_benchmark():
+        if benchmark is None or not (benchmark / "summary.json").is_file():
+            return None
+        return {key: json.loads((benchmark / f"{key}.json").read_text(encoding="utf-8"))
+                for key in ("manifest", "summary")}
 
     @app.get("/api/v1/runs/{run_id}/events")
     async def events(run_id: str, request: Request, last_event_id: int = Header(0, ge=0)):
@@ -78,4 +105,7 @@ def create_app(root: Path):
     return app
 
 
-app = create_app(Path(os.environ.get("HARNESS_ROOT", "runtime/harness")))
+app = create_app(
+    Path(os.environ.get("HARNESS_ROOT", "runtime/harness")),
+    Path(os.environ["HARNESS_BENCHMARK"]) if os.environ.get("HARNESS_BENCHMARK") else None,
+)

@@ -32,3 +32,22 @@ python -m evaluation.runner --output runtime/eval-model --mode model --repeats 3
 ```
 
 标准矩阵从 Git 提交导出原始和加固基线，与当前固定图、自适应图使用同一外部验收。受控缺陷矩阵用当前三条执行路径和同一个脚本化模型。模型模式需要 `OPENAI_API_KEY`、三个阶段模型配置和 Docker 镜像。每次运行写 manifest、JSONL、独立验收和事件，离线 Token 字段保持空值。历史模型评测把实际验证器放在容器运行，基线模型调用在框架进程计量。当前未执行真实模型矩阵。
+
+## 阶段三　恢复、代码知识库和全栈控制面
+
+Worker 执行期间持有每个工作区独立的 SQLite 写锁。进程终止会释放锁；另一个 Worker 可以领取遗留运行，固定图和自适应图从 checkpoint 继续。修复先落盘结果收据，再提交图状态，恢复时可复用已完成候选。模型请求发出和返回分别记录，中断的请求占用预算并标记用量未知，提供方请求仍按至少一次语义处理。SQLite 方案面向同机本地文件系统。
+
+独立验收通过后，可配置 LangGraph interrupt 等待审批。API 将暂停状态持久化，批准或拒绝通过命令恢复图；取消消息由 SQLite 传递给 Worker，等待 Docker 或可信本地子进程的操作可以被中止。同步模型请求在提供方调用返回或超时后响应取消。React 按事件 ID 消费运行流，查看状态、候选 diff 和可下载工件。
+
+代码知识库仅索引固定 Git 提交中的选定文本文件，按 AST 符号与行段建立 FTS5 索引。结果有提交、路径、行号和 SHA-256。自适应请求传入 `source_commit` 后，计划器会收到该版本的引用和已验证记忆，生成候选仍单独检索当前工作区。项目记忆只在独立验收通过后更新，不跨提交读取。
+
+```bash
+python -m harness.knowledge "_execute_node_once" --ref main
+python -m pytest -q
+cd web
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+可以把 `HARNESS_BENCHMARK` 指向已有评测目录，控制台会读该目录里的 manifest 与 summary。真实模型入口是 `POST /api/v1/runs`，请求体可使用 `{"engine":"adaptive","task":"records","mode":"model"}`；模型评测仍由 Benchmark CLI 执行。该 FastAPI/React 控制面以本机单租户为部署目标，应绑定回环地址。已提供 Docker 执行器与 Linux CI 集成测试；多租户授权、跨主机 PostgreSQL 调度及语义向量检索留给部署扩展。

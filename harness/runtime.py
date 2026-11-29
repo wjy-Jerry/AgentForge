@@ -22,7 +22,7 @@ from harness.acceptance import RECORDS, VEHICLES, evaluate
 from harness.contracts import Acceptance, RunRequest
 from harness.fixtures import ScriptedRepairAdapter
 from harness.model_gateway import MeteredAdapter
-from harness.sandbox import DockerExecutor, FixtureExecutor
+from harness.sandbox import DockerExecutor, FixtureExecutor, RunCancelled
 
 Emit = Callable[[str, dict], None]
 
@@ -95,13 +95,13 @@ def fixed_pipeline(engine: ScopedOrchestrator, batch_id: str, checkpoint: Path, 
     return engine.store.load_state(batch_id)
 
 
-def resolve_model(request: RunRequest, emit: Emit, deadline: float):
+def resolve_model(request: RunRequest, emit: Emit, deadline: float, history):
     if request.mode == "fixture":
         return ScriptedRepairAdapter() if request.scenario == "repair_demo" else MockLLMAdapter()
     settings = get_settings()
     if not settings.has_openai_key or not all((settings.design_model, settings.code_model, settings.test_model)):
         raise ValueError("Model mode needs OPENAI_API_KEY, DESIGN_MODEL, CODE_MODEL and TEST_MODEL.")
-    return MeteredAdapter(settings.model_copy(update={"llm_strict": True}), request.model_call_limit, emit, deadline)
+    return MeteredAdapter(settings.model_copy(update={"llm_strict": True}), request.model_call_limit, emit, deadline, history)
 
 
 def execute(
@@ -111,17 +111,34 @@ def execute(
     *,
     sandbox: ValidationRunner | None = None,
     model=None,
+    remaining_seconds: float | None = None,
+    cancelled: Callable[[], bool] | None = None,
+    model_history=(),
+    approval: bool | None = None,
 ):
     started = time.perf_counter()
-    deadline = started + request.wall_time_seconds
-    model = model if model is not None else resolve_model(request, emit, deadline)
+    deadline = started + (request.wall_time_seconds if remaining_seconds is None else remaining_seconds)
+    notify = emit
+
+    def emit(kind, payload):
+        # Count provider responses already incurred even when cancellation arrived in flight.
+        if kind == "model_call":
+            notify(kind, payload)
+        if cancelled and cancelled():
+            raise RunCancelled("Run was cancelled.")
+        if kind != "model_call":
+            notify(kind, payload)
+
+    model = model if model is not None else resolve_model(request, emit, deadline, model_history)
     executor = sandbox if sandbox is not None else (
-        DockerExecutor() if request.mode == "model" else FixtureExecutor()
+        DockerExecutor(cancelled=cancelled) if request.mode == "model" else FixtureExecutor(cancelled)
     )
     if isinstance(executor, DockerExecutor) and not shutil.which(executor.executable):
         raise RuntimeError("Docker is required for isolated model execution.")
 
     def runner(command, cwd, timeout):
+        if cancelled and cancelled():
+            raise RunCancelled("Run was cancelled.")
         remaining = deadline - time.perf_counter()
         if remaining <= 0:
             raise TimeoutError("Run time budget exhausted.")
@@ -141,9 +158,14 @@ def execute(
     initial_failure = None
     if request.engine == "adaptive":
         from harness.adaptive import adaptive_pipeline
-        batch, output, adaptive_acceptance, initial_failure = adaptive_pipeline(
-            engine, batch.batch_id, workspace, request, emit
+        from harness.knowledge import CodeKnowledge
+        knowledge = CodeKnowledge(workspace.parent / "knowledge.sqlite") if request.source_commit else None
+        batch, output, adaptive_acceptance, initial_failure, waiting = adaptive_pipeline(
+            engine, batch.batch_id, workspace, request, emit, knowledge, approval
         )
+        if waiting:
+            return {"completed": False, "waiting_approval": True, "batch_id": batch.batch_id,
+                    "acceptance": adaptive_acceptance.model_dump(), "pipeline_status": "paused"}
     elif request.engine == "fixed":
         batch = fixed_pipeline(engine, batch.batch_id, workspace / "checkpoint.sqlite", emit)
     elif request.engine == "hardening":
@@ -166,6 +188,8 @@ def execute(
         staged = package.with_suffix(".tmp")
         staged.write_bytes(application_package(output))
         staged.replace(package)
+        if request.engine == "adaptive" and request.source_commit:
+            knowledge.remember(request.source_commit, request.task, workspace.name, acceptance.model_dump())
     return {
         "batch_id": batch.batch_id,
         "pipeline_status": batch.status,

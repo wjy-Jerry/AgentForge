@@ -42,6 +42,9 @@ class Profile(BaseModel):
     model_call_limit: int = Field(default=8, ge=2, le=22)
     model_token_limit: int = Field(default=30000, ge=512, le=100000)
     context_token_limit: int = Field(default=11000, ge=512, le=48000)
+    context_order: Literal["priority", "fifo"] = "priority"
+    retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
+    review_mode: Literal["strategy", "serial", "parallel", "inline"] = "strategy"
     repair_limit: int = Field(default=2, ge=0, le=4)
     tool_call_limit: int = Field(default=24, ge=4, le=80)
 

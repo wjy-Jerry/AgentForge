@@ -8,6 +8,7 @@ import secrets
 import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -187,9 +188,12 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
     def call(schema, purpose, system, items, role):
         guard()
         encoder = token_counter_for_model(getattr(settings, f"{role}_model", None))
+        if profile.context_order == "fifo":
+            items = [replace(item, priority=0) for item in items]
         packed = pack_context(items, profile.context_token_limit, encoder=encoder)
         check_secret(packed.text)
-        emit("context_packed", {**packed.report, "stage": purpose})
+        emit("context_packed", {**packed.report, "stage": purpose, "agent_id": role,
+                                "selection": profile.context_order, "retrieval": profile.retrieval})
         response = model.generate_json(system=f"{_BOUNDARY} {system}", user=packed.text, schema=schema,
                                        metadata={"node_id": role, "purpose": purpose})
         response = schema.model_validate(response)
@@ -272,10 +276,17 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
 
     issue_item = ContextItem("issue", issue, pinned=True, source="operator_issue")
 
+    def retrieve(query, limit):
+        if profile.retrieval == "none":
+            return []
+        method = "structural" if profile.retrieval == "auto" else profile.retrieval
+        hits = repo.search(query, limit=limit, method=method)
+        if not hits and profile.retrieval == "auto":
+            hits = repo.search(query, limit=limit, method="fts5")
+        return hits
+
     def plan():
-        hits = run_tool("search", lambda: repo.search(issue, limit=5))
-        if not hits:
-            hits = run_tool("search_fts5", lambda: repo.search(issue, limit=5, method="fts5"))
+        hits = run_tool("search", lambda: retrieve(issue, 5)) if profile.retrieval != "none" else []
         items = [issue_item, ContextItem("repository", overview, priority=70, source={"commit": repo.commit}),
                  ContextItem("write_roots", profile.write_roots, pinned=True)]
         items.extend(_evidence(hits if isinstance(hits, list) else [], repo.commit))
@@ -308,7 +319,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         if tool.name == "dependencies":
             return {"path": tool.argument, "dependencies": repo.dependencies(tool.argument)}
         if tool.name == "search":
-            return repo.search(tool.argument, limit=4)
+            return retrieve(tool.argument, 4)
         prefix = tool.argument.rstrip("/")
         return {"prefix": prefix, "files": [name for name in repo.files
                                              if not prefix or name.startswith(prefix + "/")][:40]}
@@ -381,6 +392,9 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         current = {"tests": normal, "acceptance": independent, "new_failures": regressions,
                    "preexisting_failures": sorted(set(normal["failures"]) & set(state["baseline"]["tests"]["failures"]))}
         advance("verify", verification=current)
+        emit("repository_candidate", {"directory": candidate.name,
+                                      "workspace_version": workspace_version(repo.commit, state["changes"]),
+                                      "verification": current, "repair": state["repairs"]})
         if normal["exit_code"] == 2 and normal["counts"].get("errors", 0):
             return fail("candidate_collection_regression", regressions, normal.get("diagnostic"))
         if not _comparable(normal) or not _comparable(independent):
@@ -417,13 +431,18 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             return {"reviewer": "independent_test_evidence", "passed": bool(
                 state["verification"]["acceptance"]["passed"] and not state["verification"]["new_failures"])}
 
-        if state["strategy"] == "parallel":
+        mode = profile.review_mode
+        if mode == "strategy":
+            mode = "parallel" if state["strategy"] == "parallel" else "serial"
+        if mode == "parallel":
             with ThreadPoolExecutor(max_workers=2) as pool:
                 futures = [pool.submit(check) for check in (audit_scope, audit_evidence)]
                 reviews = [future.result() for future in futures]
         else:
             reviews = [audit_scope(), audit_evidence()]
-        emit("repository_review", {"parallel": state["strategy"] == "parallel", "reviews": reviews})
+        emit("repository_review", {"parallel": mode == "parallel", "mode": mode,
+                                   "reviews": reviews if mode != "inline" else [{"passed": all(
+                                       review["passed"] for review in reviews), "reviewer": "controller"}]})
         guard()
         digest = hashlib.sha256(diff.encode()).hexdigest()
         (workspace / "draft.patch").write_bytes(diff.encode())

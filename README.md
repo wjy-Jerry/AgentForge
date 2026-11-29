@@ -6,6 +6,8 @@
 
 ## Agent Harness 升级
 
+独立审计后的 HTTP 观察器需要重新构建 runner 镜像。控制端验收与目标应用运行在不同进程，扩展 Benchmark v2 分别显示流水线、公共验收和独立判分。 [第三阶段独立审计与复验](docs/phase3-audit.md)
+
 `feat/harness-engineering` 从稳定版 `20afc60` 延伸，包含并行依赖审阅、受限修复工具、模型预算与追踪、MCP 项目资料和 20 个任务的扩展评测。单机演示沿用下方启动步骤。先运行 `python -m harness.doctor` 检查 SQLite、模型配置和 Docker 镜像。设置 `HARNESS_BENCHMARK` 指向评测输出目录，可在控制台分别查看规格生成和受控修复。
 
 ```bash

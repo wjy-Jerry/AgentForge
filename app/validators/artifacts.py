@@ -9,12 +9,14 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from pydantic import ValidationError as PydanticValidationError
 
 from app.agents.code_agent import CodeManifest
 from app.agents.design_agent import DesignManifest
 from app.storage.file_store import FileStore
+
+ValidationRunner = Callable[[list[str], Path, int], subprocess.CompletedProcess]
 
 
 class ValidationError(RuntimeError):
@@ -52,6 +54,12 @@ def _copy_application(source: Path, destination: Path) -> None:
             excluded.update({"data", "coverage.json", "pytest-results.xml"})
         return excluded
     shutil.copytree(source, destination, dirs_exist_ok=True, ignore=ignored)
+
+
+def _read_report(path: Path) -> str | None:
+    if not path.is_symlink() and path.is_file() and path.stat().st_size <= 4 * 1024 * 1024:
+        return path.read_text(encoding="utf-8")
+    return None
 
 
 
@@ -128,8 +136,9 @@ class CodeValidator:
     REQUIRED_FILES = {"__init__.py", "api.py"}
     FRONTEND_KEYWORDS = ("前端", "web", "b/s", "bs架构", "浏览器", "页面", "按钮", "后台")
 
-    def __init__(self, store: FileStore):
+    def __init__(self, store: FileStore, runner: ValidationRunner | None = None):
         self.store = store
+        self.runner = runner or _run
 
     def validate(self, batch_id: str) -> dict[str, Any]:
         root = self.store.output_batch_dir(batch_id)
@@ -178,7 +187,7 @@ class CodeValidator:
         with tempfile.TemporaryDirectory(prefix="pipeline-smoke-") as temp:
             target = Path(temp) / "application"
             _copy_application(root, target)
-            completed = _run([sys.executable, "-c", SMOKE_SCRIPT], target, 30)
+            completed = self.runner([sys.executable, "-c", SMOKE_SCRIPT], target, 30)
         output = completed.stdout + completed.stderr
         result = {"validator": "code", "passed": completed.returncode == 0,
                   "score": 100 if completed.returncode == 0 else 0,
@@ -206,8 +215,9 @@ class TestValidator:
     __test__ = False
     COVERAGE_THRESHOLD = 80
 
-    def __init__(self, store: FileStore):
+    def __init__(self, store: FileStore, runner: ValidationRunner | None = None):
         self.store = store
+        self.runner = runner or _run
 
     def validate(self, batch_id: str) -> dict[str, Any]:
         root = self.store.output_batch_dir(batch_id)
@@ -220,18 +230,18 @@ class TestValidator:
             # Explicit config avoids inheriting platform testpaths from a parent directory.
             config = target / "pytest-validation.ini"
             config.write_text("[pytest]\npythonpath = .\n", encoding="utf-8")
-            completed = _run([sys.executable, "-m", "pytest", "-p", "pytest_cov", "-c", str(config),
+            completed = self.runner([sys.executable, "-m", "pytest", "-p", "pytest_cov", "-c", config.name,
                               "-q", "tests/generated", "--continue-on-collection-errors", "--cov=src", "--cov-branch",
                               "--cov-report=term-missing", "--cov-report=json:coverage.json",
-                              "--junitxml=pytest-results.xml"], target)
+                              "--junitxml=pytest-results.xml"], target, 120)
             output = completed.stdout + "\n" + completed.stderr
-            coverage = None
-            if (target / "coverage.json").is_file():
-                coverage = json.loads((target / "coverage.json").read_text())["totals"]["percent_covered"]
+            coverage_report = _read_report(target / "coverage.json")
+            junit_report = _read_report(target / "pytest-results.xml")
+            coverage = json.loads(coverage_report)["totals"]["percent_covered"] if coverage_report else None
             collection_errors = 0
             counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0, "total": 0}
-            if (target / "pytest-results.xml").is_file():
-                cases = ET.parse(target / "pytest-results.xml").findall(".//testcase")
+            if junit_report:
+                cases = ET.fromstring(junit_report).findall(".//testcase")
                 for case in cases:
                     kind = ("errors" if case.find("error") is not None else "failed" if case.find("failure") is not None
                             else "skipped" if case.find("skipped") is not None else "passed")
@@ -250,18 +260,19 @@ class TestValidator:
                       "test_counts": counts, "collection_errors": collection_errors, "summary": output[-10000:]}
             report_dir = self.store.batch_dir(batch_id) / "单元测试"
             self.store.write_text(report_dir / "pytest_output.txt", output)
-            for name in ("coverage.json", "pytest-results.xml"):
-                if (target / name).is_file():
-                    self.store.write_text(report_dir / name, (target / name).read_text(encoding="utf-8"))
+            for name, report in (("coverage.json", coverage_report), ("pytest-results.xml", junit_report)):
+                if report:
+                    self.store.write_text(report_dir / name, report)
         self.store.write_json(report_dir / "test_result.json", result)
         return _require(result)
 
 
-def validate_batch_smoke(store: FileStore, batch_id: str) -> dict[str, Any]:
+def validate_batch_smoke(store: FileStore, batch_id: str, runner: ValidationRunner | None = None) -> dict[str, Any]:
     results: dict[str, Any] = {}
     for name, validator in (("design", DesignArtifactValidator), ("code", CodeValidator), ("test", TestValidator)):
         try:
-            results[name] = validator(store).validate(batch_id)
+            instance = validator(store) if name == "design" else validator(store, runner)
+            results[name] = instance.validate(batch_id)
         except ValidationError as exc:
             results[name] = {"validator": name, **exc.result, "passed": False}
         except Exception as exc:

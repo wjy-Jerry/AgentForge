@@ -164,6 +164,11 @@ class Orchestrator:
 
     def _execute_pending_nodes(self, state: BatchState) -> BatchState:
         """Run all queued nodes in order, pausing after each one in manual mode."""
+        if isinstance(self.llm, OpenAIAdapter) and not state.sample_fixture and not self.llm.available:
+            node_id = next((node for node in NODE_ORDER if state.nodes[node].status == "queued"), "design")
+            state.nodes[node_id].status = "failed"
+            state.nodes[node_id].error_message = "Configure an LLM or select the explicit offline fixture."
+            return self._finish(state, failed_node=node_id)
         for node_id in NODE_ORDER:
             if state.nodes[node_id].status != "queued":
                 continue
@@ -171,11 +176,7 @@ class Orchestrator:
             if node_id == "test" and state.nodes[node_id].status == "failed":
                 state = self._maybe_repair(state)
             if state.nodes[node_id].status == "failed":
-                state.status = "failed"
-                state.current_node = node_id
-                self.store.save_state(state)
-                self._save_quality_summary(state)
-                return state
+                return self._finish(state, failed_node=node_id)
             if state.mode == "manual":
                 remaining = [n for n in NODE_ORDER if state.nodes[n].status == "queued"]
                 if remaining:
@@ -189,11 +190,15 @@ class Orchestrator:
                         message=f"Pipeline paused — waiting for approval to run {remaining[0]}",
                     )
                     return state
-        state.status = "succeeded"
-        state.current_node = None
+        return self._finish(state)
+
+    def _finish(self, state: BatchState, failed_node: NodeId | None = None) -> BatchState:
+        state.status = "failed" if failed_node else "succeeded"
+        state.current_node = failed_node
         self.store.save_state(state)
         self._save_quality_summary(state)
-        self.logger.log(batch_id=state.batch_id, event="batch_succeeded", message="Pipeline completed successfully")
+        if not failed_node:
+            self.logger.log(batch_id=state.batch_id, event="batch_succeeded", message="Pipeline completed successfully")
         return state
 
     def _execute_node_with_retries(self, state: BatchState, node_id: NodeId) -> BatchState:
@@ -253,6 +258,10 @@ class Orchestrator:
             })
             node.outputs = [output for output in outputs if isinstance(output, ArtifactRef)]
             node.quality_check_result = self._validator_for(node_id).validate(state.batch_id)
+            if (isinstance(self.llm, OpenAIAdapter) and not state.sample_fixture
+                    and (self._llm_metadata_for(node_id).get("llm_fallback_used")
+                         or node.quality_check_result.get("generation_strategy") == "generic-template-fallback")):
+                raise ValidationError("Model generation fell back to an offline template for an arbitrary specification.")
             node.status = "succeeded"
             node.finished_at = now_iso()
             duration_ms = int((time.perf_counter() - started) * 1000)
@@ -374,7 +383,7 @@ class Orchestrator:
         if state.nodes["code"].status == "succeeded":
             # Keep the original test suite: repairing must not replace assertions.
             try:
-                quality = TestValidator(self.store).validate(state.batch_id)
+                quality = self._validator_for("test").validate(state.batch_id)
                 state.nodes["test"].status = "succeeded"
                 state.nodes["test"].error_message = None
             except ValidationError as exc:

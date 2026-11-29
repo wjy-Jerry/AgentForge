@@ -17,6 +17,8 @@ from app.orchestrator.engine import Orchestrator
 from app.storage.file_store import FileStore
 from app.storage.package import application_package
 from app.validators.artifacts import validate_batch_smoke
+from harness.runtime import ScopedOrchestrator
+from harness.sandbox import DockerExecutor
 from scripts.benchmark import BUSINESS_DEMO
 
 
@@ -43,7 +45,8 @@ def main() -> int:
     store = FileStore(args.workspace)
     if store.root_dir != ROOT_DIR:
         shutil.copytree(ROOT_DIR / 'prompts', store.root_dir / 'prompts', dirs_exist_ok=True)
-    engine = Orchestrator(store=store, llm=llm)
+    runner = DockerExecutor() if args.llm else None
+    engine = ScopedOrchestrator(store, llm, runner) if runner else Orchestrator(store=store, llm=llm)
     state = engine.create_batch_from_path(spec, sample_fixture=sample_fixture)
     generation_label = f'deterministic sample fixture ({sample_fixture}); not arbitrary specification generation' if sample_fixture else ('real LLM generation' if args.llm else 'generic offline record pipeline')
     print(f'Batch: {state.batch_id}\nMode: {generation_label}', flush=True)
@@ -55,7 +58,7 @@ def main() -> int:
     if state.status != 'succeeded':
         print(f'Pipeline failed; diagnostics: {store.batch_dir(state.batch_id)}')
         return 1
-    validation = validate_batch_smoke(store, state.batch_id)
+    validation = validate_batch_smoke(store, state.batch_id, runner)
     root = store.output_batch_dir(state.batch_id)
     counts = validation['test']['test_counts']
     coverage = validation['test']['coverage_pct']

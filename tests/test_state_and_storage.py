@@ -65,7 +65,12 @@ def test_generated_path_safety(store, agent_class, method, path):
 def test_symlink_cannot_escape_store(store, tmp_path):
     outside = tmp_path.parent / 'outside-artifact'
     outside.write_text('private')
-    (store.root_dir / 'linked').symlink_to(outside)
+    try:
+        (store.root_dir / 'linked').symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, 'winerror', None) == 1314:
+            pytest.skip('Windows does not grant this process permission to create symbolic links')
+        raise
     with pytest.raises(ValueError):
         store.resolve('linked')
     with pytest.raises(ValueError):

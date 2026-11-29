@@ -1,0 +1,42 @@
+:root { font: 15px/1.5 system-ui, sans-serif; color: #172334; background: #f5f7f9; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1150px, 100% - 2rem); margin: auto; padding: 2.8rem 0; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -.035em; }
+h2 { font-size: 1.12rem; margin-bottom: .8rem; }
+h3 { font-size: 1rem; margin-top: 1.4rem; }
+.heading { margin-bottom: 1.6rem; }
+.heading p, .muted { color: #526278; }
+.heading p { margin-top: .4rem; }
+.new-run, section { border: 1px solid #dbe3eb; border-radius: 11px; background: white; padding: 1.15rem; }
+.new-run { display: flex; align-items: end; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+label { display: grid; gap: .35rem; color: #32445a; }
+button, select { border: 1px solid #bdcbd9; border-radius: 6px; font: inherit; padding: .5rem .7rem; color: inherit; background: white; }
+button { cursor: pointer; }
+button[type="submit"] { border-color: #115b56; background: #115b56; color: white; font-weight: 650; }
+button:disabled { opacity: .6; cursor: wait; }
+.workspace { display: grid; grid-template-columns: minmax(260px, .9fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+ul, ol { list-style: none; padding: 0; margin: 0; }
+.runs { display: grid; gap: .5rem; }
+.run { text-align: left; width: 100%; display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; }
+.run[aria-pressed="true"] { border-color: #168278; background: #eef9f6; }
+.run .muted { grid-column: 1 / -1; font-size: .84rem; }
+.status { font-size: .77rem; color: #344c63; }
+.status.succeeded { color: #186745; }
+.status.failed, .error { color: #a32825; }
+.error { margin: .55rem 0; overflow-wrap: anywhere; }
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #dbe3eb; border-radius: 7px; }
+.summary div { display: grid; gap: .2rem; padding: .7rem; }
+.summary div + div { border-left: 1px solid #dbe3eb; }
+.summary strong { font-size: 1.15rem; }
+.download { display: inline-block; margin-top: .9rem; color: #185fab; }
+.events li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); border-bottom: 1px solid #e6edf3; padding: .6rem 0; }
+time { color: #526278; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f5f7f9; padding: .55rem; border-radius: 5px; }
+:focus-visible { outline: 2px solid #2677a5; outline-offset: 3px; }
+@media (max-width: 650px) {
+  main { padding-top: 1.5rem; }
+  .workspace { grid-template-columns: 1fr; }
+}

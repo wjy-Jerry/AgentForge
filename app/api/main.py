@@ -14,6 +14,10 @@ from app.orchestrator.state import NodeId
 from app.storage.file_store import FileStore
 from app.storage.package import application_package
 from app.validators.artifacts import validate_batch_smoke
+from app.adapters.llm import MockLLMAdapter
+from app.adapters.openai_adapter import OpenAIAdapter
+from harness.runtime import ScopedOrchestrator
+from harness.sandbox import DockerExecutor
 
 
 class BestOfRequest(BaseModel):
@@ -22,7 +26,9 @@ class BestOfRequest(BaseModel):
 
 app = FastAPI(title="AI Agent Development Pipeline API")
 store = FileStore()
-orchestrator = Orchestrator(store=store)
+_model = OpenAIAdapter()
+orchestrator = (ScopedOrchestrator(store, _model, DockerExecutor()) if _model.available
+                else Orchestrator(store=store, llm=_model))
 
 
 @app.get("/health")
@@ -118,7 +124,9 @@ def validate(payload: dict[str, str]) -> dict[str, object]:
     if state.status in {"queued", "running", "paused"}:
         raise HTTPException(409, detail={"message": "Finish the pipeline before validation"})
     try:
-        return {"batch_id": batch_id, "validation": validate_batch_smoke(store, batch_id)}
+        trusted_fixture = state.sample_fixture or isinstance(orchestrator.llm, MockLLMAdapter)
+        runner = None if trusted_fixture else DockerExecutor()
+        return {"batch_id": batch_id, "validation": validate_batch_smoke(store, batch_id, runner)}
     except Exception as exc:
         raise HTTPException(status_code=400, detail={"message": str(exc), "error_class": exc.__class__.__name__}) from exc
 

@@ -14,13 +14,17 @@ class RunRequest(BaseModel):
     engine: Engine = "fixed"
     mode: Mode = "fixture"
     spec: str | None = Field(default=None, min_length=1, max_length=48_000)
+    scenario: Literal["normal", "repair_demo"] = "normal"
     repair_limit: int = Field(default=2, ge=0, le=4)
     model_call_limit: int = Field(default=24, ge=1, le=100)
+    wall_time_seconds: int = Field(default=300, ge=15, le=1200)
 
     @model_validator(mode="after")
     def check_spec(self):
         if self.mode == "fixture" and self.spec is not None:
             raise ValueError("Fixture runs use a registered specification. Use model mode for an uploaded specification.")
+        if self.scenario == "repair_demo" and (self.mode != "fixture" or self.task != "records"):
+            raise ValueError("The controlled repair demo is only available for offline records.")
         return self
 
 

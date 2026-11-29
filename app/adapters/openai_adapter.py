@@ -68,12 +68,12 @@ class OpenAIAdapter:
             return self.fallback.generate_text(system=system, user=user, metadata=metadata)
         try:
             if self._use_chat_completions:
-                response = self._client.chat.completions.create(
+                response = self._request(self._client.chat.completions.create,
                     model=model,
                     messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
                 )
                 return self._chat_content(response)
-            response = self._client.responses.create(
+            response = self._request(self._client.responses.create,
                 model=model,
                 input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
                 metadata={k: v for k, v in (metadata or {}).items() if "key" not in k.lower()},
@@ -117,7 +117,7 @@ class OpenAIAdapter:
                     schema=schema,
                     max_output_tokens=code_limit,
                 )
-            response = self._client.responses.create(
+            response = self._request(self._client.responses.create,
                 model=model,
                 input=[
                     {"role": "system", "content": f"{system}\nReturn JSON matching this schema: {schema.model_json_schema()}"},
@@ -232,7 +232,7 @@ class OpenAIAdapter:
             }
             if max_output_tokens is not None:
                 request["max_tokens"] = max_output_tokens
-            response = self._client.chat.completions.create(**request)
+            response = self._request(self._client.chat.completions.create, **request)
             last_content = self._chat_content(response)
             try:
                 return schema.model_validate(json.loads(last_content))
@@ -258,6 +258,9 @@ class OpenAIAdapter:
                     ]
                 )
         raise last_error or LLMError("Chat completion JSON generation failed")
+
+    def _request(self, method, **kwargs):
+        return method(**kwargs)
 
     def _start_call_metadata(self, model: str | None) -> None:
         self._last_call_metadata = {

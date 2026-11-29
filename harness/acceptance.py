@@ -18,7 +18,8 @@ assert record['title'] == 'Independent title'
 assert record in client.get('/records').json()
 """,
     "blank_title_rejected": """
-assert client.post('/records', json={'title': ''}).status_code == 422
+status = client.post('/records', json={'title': ''}).status_code
+assert status == 422, f'blank title expected 422, got {status}'
 """,
     "deletion": """
 created = client.post('/records', json={'title': 'Delete this entry'}).json()
@@ -81,13 +82,20 @@ print('HARNESS_ACCEPTANCE=' + json.dumps({'passed': passed, 'failures': failed})
 
 def evaluate(task: Task, root: Path, runner: ValidationRunner) -> Acceptance:
     checks = RECORDS if task == "records" else VEHICLES
-    with tempfile.TemporaryDirectory(prefix="harness-acceptance-") as temp:
-        workspace = Path(temp) / "application"
-        _copy_application(root, workspace)
-        result = runner([sys.executable, "-c", f"checks = {checks!r}\n" + _RUN_PROFILE], workspace, 35)
     prefix = "HARNESS_ACCEPTANCE="
-    line = next((line for line in reversed(result.stdout.splitlines()) if line.startswith(prefix)), "")
-    if result.returncode == 0 and line:
-        return Acceptance(expected=len(checks), exit_code=0, **json.loads(line[len(prefix):]))
-    return Acceptance(expected=len(checks), exit_code=result.returncode or 2,
-                      failures=[{"check": "startup", "detail": (result.stdout + result.stderr)[-700:]}])
+    report = Acceptance(expected=len(checks), exit_code=0)
+    for name, script in checks.items():
+        with tempfile.TemporaryDirectory(prefix="harness-acceptance-") as temp:
+            workspace = Path(temp) / "application"
+            _copy_application(root, workspace)
+            result = runner([sys.executable, "-c", f"checks = {{ {name!r}: {script!r} }}\n" + _RUN_PROFILE],
+                            workspace, 35)
+        line = next((line for line in reversed(result.stdout.splitlines()) if line.startswith(prefix)), "")
+        if result.returncode == 0 and line:
+            parsed = json.loads(line[len(prefix):])
+            report.passed += int(parsed["passed"] == 1 and not parsed["failures"])
+            report.failures.extend(parsed["failures"])
+        else:
+            report.exit_code = result.returncode or 2
+            report.failures.append({"check": name, "detail": (result.stdout + result.stderr)[-700:]})
+    return report

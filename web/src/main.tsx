@@ -4,7 +4,7 @@ import "./styles.css";
 
 const API = "/api/v1/runs";
 type Status = "queued" | "running" | "succeeded" | "failed" | "cancelled";
-type Engine = "hardening" | "fixed";
+type Engine = "hardening" | "fixed" | "adaptive";
 type Task = "records" | "vehicles";
 type Run = {
   id: string;
@@ -19,12 +19,14 @@ type Run = {
 };
 type RunEvent = { seq: number; kind: string; time: number; data: Record<string, unknown> };
 
-const engines = { hardening: "自研 Orchestrator", fixed: "固定 LangGraph" };
+const engines = { hardening: "自研 Orchestrator", fixed: "固定 LangGraph", adaptive: "自适应 Agent" };
 const tasks = { records: "任务记录", vehicles: "车辆预约" };
 const statusText = { queued: "排队中", running: "运行中", succeeded: "验收通过", failed: "未通过", cancelled: "已取消" };
 const eventLabels: Record<string, string> = {
   queued: "任务已入队", running: "Worker 已领取", node_started: "节点开始",
   node_finished: "节点完成", independent_acceptance: "独立验收", succeeded: "交付通过", failed: "运行未通过",
+  plan_created: "任务计划", subagent_result: "审阅证据", repair_started: "开始修复", repair_finished: "修复验收",
+  repair_rejected: "修复候选被拒绝", tool_finished: "工具调用", model_call: "模型调用",
 };
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
@@ -42,6 +44,7 @@ function App() {
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [task, setTask] = useState<Task>("records");
   const [engine, setEngine] = useState<Engine>("fixed");
+  const [repairDemo, setRepairDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const active = runs.find((run) => run.id === selected);
@@ -82,7 +85,7 @@ function App() {
       const run = await json<{ id: string }>(API, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ engine, task }),
+        body: JSON.stringify({ engine, task, scenario: task === "records" && repairDemo ? "repair_demo" : "normal" }),
       });
       await refresh();
       setSelected(run.id);
@@ -105,6 +108,8 @@ function App() {
         <label>执行引擎<select value={engine} onChange={(event) => setEngine(event.target.value as Engine)}>
           {Object.entries(engines).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select></label>
+        {task === "records" && <label className="checkbox"><input type="checkbox" checked={repairDemo}
+          onChange={(event) => setRepairDemo(event.target.checked)} />注入可复现缺陷</label>}
         <button type="submit" disabled={busy}>{busy ? "正在提交…" : "开始运行"}</button>
       </form>
       {error && <p role="alert" className="error">{error}</p>}
@@ -132,6 +137,7 @@ function App() {
               <div><span className="muted">状态</span><strong>{statusText[active.status]}</strong></div>
               <div><span className="muted">独立验收</span><strong>{active.result?.acceptance ? `${active.result.acceptance.passed} / ${active.result.acceptance.expected}` : "—"}</strong></div>
               <div><span className="muted">执行时间</span><strong>{active.result?.elapsed_ms != null ? `${(active.result.elapsed_ms / 1000).toFixed(2)} 秒` : "—"}</strong></div>
+              <div><span className="muted">修复次数</span><strong>{active.result?.repair_attempts ?? "—"}</strong></div>
             </div>
             {active.result?.error && <p className="error">{active.result.error}</p>}
             {active.result?.artifact && <a className="download" href={`${API}/${active.id}/artifact`}>下载验收通过的 ZIP</a>}

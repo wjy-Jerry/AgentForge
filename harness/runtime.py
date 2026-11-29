@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import time
+from math import ceil
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
@@ -10,7 +11,6 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 from app.adapters.llm import MockLLMAdapter
-from app.adapters.openai_adapter import OpenAIAdapter
 from app.config import ROOT_DIR, get_settings
 from app.demo_fixtures import SAMPLE_FIXTURE_ID
 from app.orchestrator.engine import Orchestrator
@@ -20,6 +20,8 @@ from app.storage.package import application_package
 from app.validators.artifacts import CodeValidator, TestValidator, ValidationRunner
 from harness.acceptance import RECORDS, VEHICLES, evaluate
 from harness.contracts import Acceptance, RunRequest
+from harness.fixtures import ScriptedRepairAdapter
+from harness.model_gateway import MeteredAdapter
 from harness.sandbox import DockerExecutor, FixtureExecutor
 
 Emit = Callable[[str, dict], None]
@@ -93,13 +95,13 @@ def fixed_pipeline(engine: ScopedOrchestrator, batch_id: str, checkpoint: Path, 
     return engine.store.load_state(batch_id)
 
 
-def resolve_model(request: RunRequest):
+def resolve_model(request: RunRequest, emit: Emit, deadline: float):
     if request.mode == "fixture":
-        return MockLLMAdapter()
+        return ScriptedRepairAdapter() if request.scenario == "repair_demo" else MockLLMAdapter()
     settings = get_settings()
     if not settings.has_openai_key or not all((settings.design_model, settings.code_model, settings.test_model)):
         raise ValueError("Model mode needs OPENAI_API_KEY, DESIGN_MODEL, CODE_MODEL and TEST_MODEL.")
-    return OpenAIAdapter(settings=settings.model_copy(update={"llm_strict": True}))
+    return MeteredAdapter(settings.model_copy(update={"llm_strict": True}), request.model_call_limit, emit, deadline)
 
 
 def execute(
@@ -111,12 +113,20 @@ def execute(
     model=None,
 ):
     started = time.perf_counter()
-    model = model if model is not None else resolve_model(request)
-    runner = sandbox if sandbox is not None else (
+    deadline = started + request.wall_time_seconds
+    model = model if model is not None else resolve_model(request, emit, deadline)
+    executor = sandbox if sandbox is not None else (
         DockerExecutor() if request.mode == "model" else FixtureExecutor()
     )
-    if isinstance(runner, DockerExecutor) and not shutil.which(runner.executable):
+    if isinstance(executor, DockerExecutor) and not shutil.which(executor.executable):
         raise RuntimeError("Docker is required for isolated model execution.")
+
+    def runner(command, cwd, timeout):
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            raise TimeoutError("Run time budget exhausted.")
+        return executor(command, cwd, min(timeout, ceil(remaining)))
+
     store = FileStore(workspace)
     shutil.copytree(ROOT_DIR / "prompts", store.root_dir / "prompts", dirs_exist_ok=True)
     engine = ScopedOrchestrator(store, model, runner)
@@ -127,7 +137,14 @@ def execute(
         sample = SAMPLE_FIXTURE_ID if request.mode == "fixture" and request.task == "vehicles" else None
         batch = engine.create_batch_from_bytes(filename="spec.md", content=spec_for(request), sample_fixture=sample)
         store.write_json(pointer, {"batch_id": batch.batch_id})
-    if request.engine == "fixed":
+    adaptive_acceptance = None
+    initial_failure = None
+    if request.engine == "adaptive":
+        from harness.adaptive import adaptive_pipeline
+        batch, output, adaptive_acceptance, initial_failure = adaptive_pipeline(
+            engine, batch.batch_id, workspace, request, emit
+        )
+    elif request.engine == "fixed":
         batch = fixed_pipeline(engine, batch.batch_id, workspace / "checkpoint.sqlite", emit)
     elif request.engine == "hardening":
         if batch.status in {"queued", "succeeded"}:
@@ -137,9 +154,10 @@ def execute(
             raise RuntimeError("Interrupted linear batch needs a new run.")
     else:
         raise ValueError("Unknown engine")
-    output = store.output_batch_dir(batch.batch_id)
+    if request.engine != "adaptive":
+        output = store.output_batch_dir(batch.batch_id)
     tests = batch.nodes["test"].quality_check_result
-    acceptance = (evaluate(request.task, output, runner) if (output / "src" / "api.py").is_file()
+    acceptance = adaptive_acceptance or (evaluate(request.task, output, runner) if (output / "src" / "api.py").is_file()
                   else Acceptance(expected=len(RECORDS if request.task == "records" else VEHICLES), exit_code=2))
     complete = batch.status == "succeeded" and acceptance.accepted
     emit("independent_acceptance", acceptance.model_dump() | {"accepted": acceptance.accepted})
@@ -156,8 +174,9 @@ def execute(
         "elapsed_ms": round((time.perf_counter() - started) * 1000),
         "generation_ms": sum(node.duration_ms or 0 for node in batch.nodes.values()),
         "repair_attempts": batch.repair_attempts,
+        "initial_failure": initial_failure,
         "generated_tests": tests.get("test_counts"),
         "coverage": tests.get("coverage_pct"),
-        "model_usage": None,
+        "model_usage": model.usage() if isinstance(model, MeteredAdapter) else None,
         "artifact": "application.zip" if complete else None,
     }

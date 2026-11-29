@@ -6,6 +6,8 @@
 
 ## Agent Harness 升级
 
+Phase 5 增加固定 Git 版本的仓库任务，提供受限代码编辑、Docker 回归、独立验收与待审补丁预览。 [仓库任务运行与验证](docs/phase5-repository-agent.md)
+
 Phase 4 通过 `engine=auto` 启用预算感知路由，在自适应规划与修复中构建可追溯的上下文。 [Phase 4 设计与复验](docs/phase4-context-routing.md)
 
 独立审计后的 HTTP 观察器需要重新构建 runner 镜像。控制端验收与目标应用运行在不同进程，扩展 Benchmark v2 分别显示流水线、公共验收和独立判分。 [第三阶段独立审计与复验](docs/phase3-audit.md)

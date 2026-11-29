@@ -21,7 +21,8 @@ class RunStore:
                 CREATE TABLE IF NOT EXISTS runs (
                     id TEXT PRIMARY KEY, request TEXT NOT NULL, status TEXT NOT NULL,
                     created REAL NOT NULL, started REAL, finished REAL, result TEXT, idempotency TEXT UNIQUE,
-                    cancel_requested INTEGER NOT NULL DEFAULT 0, approval INTEGER
+                    cancel_requested INTEGER NOT NULL DEFAULT 0, approval INTEGER,
+                    active_seconds REAL NOT NULL DEFAULT 0, active_since REAL
                 );
                 CREATE TABLE IF NOT EXISTS events (
                     seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL REFERENCES runs(id),
@@ -35,6 +36,13 @@ class RunStore:
                 db.execute("ALTER TABLE runs ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
             if "approval" not in columns:
                 db.execute("ALTER TABLE runs ADD COLUMN approval INTEGER")
+            if "active_seconds" not in columns:
+                db.execute("ALTER TABLE runs ADD COLUMN active_seconds REAL NOT NULL DEFAULT 0")
+                db.execute("ALTER TABLE runs ADD COLUMN active_since REAL")
+                db.execute("UPDATE runs SET active_since=started WHERE status='running'")
+                db.execute("""UPDATE runs SET active_seconds=max(0, coalesce(
+                               finished, (SELECT max(time) FROM events WHERE run_id=runs.id AND kind='paused'), started
+                               )-started) WHERE started IS NOT NULL AND status<>'running'""")
 
     @contextmanager
     def connect(self):
@@ -97,14 +105,15 @@ class RunStore:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute("SELECT status FROM runs WHERE id=?", (run_id,)).fetchone()
             row = db.execute("""
-                UPDATE runs SET status='running', started=coalesce(started, ?)
+                UPDATE runs SET status='running', started=coalesce(started, ?), active_since=coalesce(active_since, ?)
                 WHERE id=? AND status IN ('queued', 'running')
-                RETURNING request, started, approval
-            """, (time.time(), run_id)).fetchone()
+                RETURNING request, active_seconds, active_since, approval
+            """, (now := time.time(), now, run_id)).fetchone()
             if row:
                 kind = "recovered" if previous["status"] == "running" else "running"
                 self._event(db, run_id, kind, {})
-                return RunRequest.model_validate_json(row["request"]), row["started"], (
+                active = row["active_seconds"] + max(0, now - row["active_since"])
+                return RunRequest.model_validate_json(row["request"]), active, (
                     bool(row["approval"]) if row["approval"] is not None else None
                 )
         return None
@@ -122,8 +131,12 @@ class RunStore:
                 result = {"completed": False, "reason": "cancelled"}
             else:
                 status = "paused" if result.get("waiting_approval") else ("succeeded" if result.get("completed") else "failed")
-            changed = db.execute("UPDATE runs SET status=?, result=?, finished=? WHERE id=? AND status='running'",
-                                 (status, json.dumps(result, ensure_ascii=False), None if status == "paused" else time.time(), run_id))
+            now = time.time()
+            changed = db.execute("""UPDATE runs SET status=?, result=?, finished=?,
+                                  active_seconds=active_seconds+max(0, ?-coalesce(active_since, ?)), active_since=NULL
+                                  WHERE id=? AND status='running'""",
+                                 (status, json.dumps(result, ensure_ascii=False), None if status == "paused" else now,
+                                  now, now, run_id))
             if changed.rowcount:
                 self._event(db, run_id, status, {"result": result})
 
@@ -173,14 +186,14 @@ class RunStore:
 
     def get(self, run_id: str):
         with self.connect() as db:
-            row = db.execute("SELECT id,request,status,created,started,finished,result FROM runs WHERE id=?",
+            row = db.execute("SELECT id,request,status,created,started,finished,result,active_seconds,active_since FROM runs WHERE id=?",
                              (run_id,)).fetchone()
         return self._entry(row) if row else None
 
     def list(self):
         with self.connect() as db:
             return [self._entry(row) for row in db.execute(
-                "SELECT id,request,status,created,started,finished,result FROM runs ORDER BY created DESC LIMIT 100"
+                "SELECT id,request,status,created,started,finished,result,active_seconds,active_since FROM runs ORDER BY created DESC LIMIT 100"
             )]
 
     def events(self, run_id: str, after: int):
@@ -189,4 +202,11 @@ class RunStore:
                 "SELECT seq,kind,data,time FROM events WHERE run_id=? AND seq>? ORDER BY seq LIMIT 100",
                 (run_id, after),
             )
+            return [dict(row) | {"data": json.loads(row["data"])} for row in rows]
+
+    def trace(self, run_id: str):
+        with self.connect() as db:
+            rows = db.execute("""SELECT seq,kind,data,time FROM events WHERE run_id=?
+                AND (kind LIKE 'execution_%' OR kind LIKE 'tool_%' OR kind LIKE 'model_call%')
+                ORDER BY seq""", (run_id,))
             return [dict(row) | {"data": json.loads(row["data"])} for row in rows]

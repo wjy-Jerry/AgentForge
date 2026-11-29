@@ -49,6 +49,11 @@ def create_app(root: Path, benchmark: Path | None = None):
     def get_run(run_id: str):
         return require_run(run_id)
 
+    @app.get("/api/v1/runs/{run_id}/trace")
+    def trace(run_id: str):
+        require_run(run_id)
+        return store.trace(run_id)
+
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
     def cancel_run(run_id: str):
         require_run(run_id)
@@ -77,8 +82,7 @@ def create_app(root: Path, benchmark: Path | None = None):
         async def stream():
             cursor = last_event_id
             while not await request.is_disconnected():
-                run = store.get(run_id)
-                rows = store.events(run_id, cursor)
+                run, rows = await asyncio.to_thread(lambda: (store.get(run_id), store.events(run_id, cursor)))
                 for item in rows:
                     cursor = item["seq"]
                     yield f"id: {cursor}\ndata: {json.dumps(item, ensure_ascii=False)}\n\n"

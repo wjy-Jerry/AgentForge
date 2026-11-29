@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -5,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Task = Literal["records", "vehicles"]
 Engine = Literal["hardening", "fixed", "adaptive"]
 Mode = Literal["fixture", "model"]
+ToolName = Literal["read_file", "search_repo", "apply_patch"]
 
 
 class RunRequest(BaseModel):
@@ -19,7 +21,11 @@ class RunRequest(BaseModel):
     scenario: Literal["normal", "repair_demo"] = "normal"
     repair_limit: int = Field(default=2, ge=0, le=4)
     model_call_limit: int = Field(default=24, ge=1, le=100)
+    model_token_limit: int | None = Field(default=None, ge=1)
+    model_cost_limit_usd: Decimal | None = Field(default=None, gt=0, max_digits=12)
     wall_time_seconds: int = Field(default=300, ge=15, le=1200)
+    allowed_tools: tuple[ToolName, ...] = ("read_file", "search_repo", "apply_patch")
+    tool_call_limit: int = Field(default=12, ge=1, le=30)
 
     @model_validator(mode="after")
     def check_spec(self):
@@ -29,6 +35,8 @@ class RunRequest(BaseModel):
             raise ValueError("The controlled repair demo is only available for offline records.")
         if (self.source_commit or self.require_approval) and self.engine != "adaptive":
             raise ValueError("Project knowledge and repair approval are used by the adaptive engine.")
+        if len(set(self.allowed_tools)) != len(self.allowed_tools) or len(self.allowed_tools) > 3:
+            raise ValueError("Each permitted tool may be listed once.")
         return self
 
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import time
+from uuid import uuid4
 from math import ceil
 from collections.abc import Callable
 from pathlib import Path
@@ -101,7 +102,8 @@ def resolve_model(request: RunRequest, emit: Emit, deadline: float, history):
     settings = get_settings()
     if not settings.has_openai_key or not all((settings.design_model, settings.code_model, settings.test_model)):
         raise ValueError("Model mode needs OPENAI_API_KEY, DESIGN_MODEL, CODE_MODEL and TEST_MODEL.")
-    return MeteredAdapter(settings.model_copy(update={"llm_strict": True}), request.model_call_limit, emit, deadline, history)
+    return MeteredAdapter(settings.model_copy(update={"llm_strict": True}), request.model_call_limit, emit, deadline, history,
+                          token_limit=request.model_token_limit, cost_limit=request.model_cost_limit_usd)
 
 
 def execute(
@@ -115,6 +117,7 @@ def execute(
     cancelled: Callable[[], bool] | None = None,
     model_history=(),
     approval: bool | None = None,
+    specification: bytes | None = None,
 ):
     started = time.perf_counter()
     deadline = started + (request.wall_time_seconds if remaining_seconds is None else remaining_seconds)
@@ -133,8 +136,8 @@ def execute(
     executor = sandbox if sandbox is not None else (
         DockerExecutor(cancelled=cancelled) if request.mode == "model" else FixtureExecutor(cancelled)
     )
-    if isinstance(executor, DockerExecutor) and not shutil.which(executor.executable):
-        raise RuntimeError("Docker is required for isolated model execution.")
+    if isinstance(executor, DockerExecutor):
+        emit("sandbox_ready", {"backend": "docker", "image_id": executor.probe()})
 
     def runner(command, cwd, timeout):
         if cancelled and cancelled():
@@ -142,7 +145,22 @@ def execute(
         remaining = deadline - time.perf_counter()
         if remaining <= 0:
             raise TimeoutError("Run time budget exhausted.")
-        return executor(command, cwd, min(timeout, ceil(remaining)))
+        profile = "generated_tests" if command[1:3] == ["-m", "pytest"] else (
+            "acceptance" if len(command) > 2 and command[1] == "-c" and command[2].startswith("checks = ") else "startup"
+        )
+        trace = {"span_id": uuid4().hex, "profile": profile}
+        notify("execution_started", trace)
+        begin = time.perf_counter()
+        try:
+            outcome = executor(command, cwd, min(timeout, ceil(remaining)))
+        except Exception as error:
+            trace = {**trace, "error_class": type(error).__name__}
+            raise
+        else:
+            trace = {**trace, "exit_code": outcome.returncode}
+            return outcome
+        finally:
+            notify("execution_finished", {**trace, "duration_ms": round((time.perf_counter() - begin) * 1000)})
 
     store = FileStore(workspace)
     shutil.copytree(ROOT_DIR / "prompts", store.root_dir / "prompts", dirs_exist_ok=True)
@@ -152,7 +170,8 @@ def execute(
         batch = store.load_state(store.read_json(pointer)["batch_id"])
     else:
         sample = SAMPLE_FIXTURE_ID if request.mode == "fixture" and request.task == "vehicles" else None
-        batch = engine.create_batch_from_bytes(filename="spec.md", content=spec_for(request), sample_fixture=sample)
+        content = spec_for(request) if specification is None else specification
+        batch = engine.create_batch_from_bytes(filename="spec.md", content=content, sample_fixture=sample)
         store.write_json(pointer, {"batch_id": batch.batch_id})
     adaptive_acceptance = None
     initial_failure = None
@@ -165,7 +184,8 @@ def execute(
         )
         if waiting:
             return {"completed": False, "waiting_approval": True, "batch_id": batch.batch_id,
-                    "acceptance": adaptive_acceptance.model_dump(), "pipeline_status": "paused"}
+                    "acceptance": adaptive_acceptance.model_dump(), "pipeline_status": "paused",
+                    "model_usage": model.usage() if isinstance(model, MeteredAdapter) else None}
     elif request.engine == "fixed":
         batch = fixed_pipeline(engine, batch.batch_id, workspace / "checkpoint.sqlite", emit)
     elif request.engine == "hardening":
@@ -179,8 +199,12 @@ def execute(
     if request.engine != "adaptive":
         output = store.output_batch_dir(batch.batch_id)
     tests = batch.nodes["test"].quality_check_result
-    acceptance = adaptive_acceptance or (evaluate(request.task, output, runner) if (output / "src" / "api.py").is_file()
-                  else Acceptance(expected=len(RECORDS if request.task == "records" else VEHICLES), exit_code=2))
+    if adaptive_acceptance is not None:
+        acceptance = adaptive_acceptance
+    elif request.engine != "adaptive" and (output / "src" / "api.py").is_file():
+        acceptance = evaluate(request.task, output, runner)
+    else:
+        acceptance = Acceptance(expected=len(RECORDS if request.task == "records" else VEHICLES), exit_code=2)
     complete = batch.status == "succeeded" and acceptance.accepted
     emit("independent_acceptance", acceptance.model_dump() | {"accepted": acceptance.accepted})
     if complete:

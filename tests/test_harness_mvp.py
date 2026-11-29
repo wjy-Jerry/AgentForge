@@ -65,6 +65,10 @@ def test_run_queue_and_api_replay(tmp_path):
         assert result["status"] == "succeeded", result
         stream = client.get(f"/api/v1/runs/{run_id}/events", headers={"Last-Event-ID": "1"}).text
         assert "node_finished" in stream and '"kind": "queued"' not in stream
+        trace = client.get(f"/api/v1/runs/{run_id}/trace").json()
+        started = {e["data"]["span_id"] for e in trace if e["kind"] == "execution_started"}
+        ended = {e["data"]["span_id"] for e in trace if e["kind"] == "execution_finished"}
+        assert started == ended and len(started) == 5
         assert client.get(f"/api/v1/runs/{run_id}/artifact").content[:2] == b"PK"
 
 
@@ -82,3 +86,26 @@ def test_real_docker_runs_fixture(tmp_path):
     result = execute(RunRequest(task="records"), tmp_path, lambda *_: None, sandbox=DockerExecutor())
     assert result["completed"], result
     assert result["acceptance"]["passed"] == 3
+
+
+@pytest.mark.skipif(os.environ.get("HARNESS_TEST_DOCKER") != "1", reason="Docker integration is opt-in")
+def test_real_docker_isolation_profile(tmp_path):
+    command = """
+import os
+import socket
+from pathlib import Path
+assert os.geteuid() != 0
+assert {name for _, name in socket.if_nameindex()} == {'lo'}
+assert 'OPENAI_API_KEY' not in os.environ
+assert not Path('/var/run/docker.sock').exists()
+fields = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+assert fields['NoNewPrivs'].strip() == '1'
+assert int(fields['CapEff'].strip(), 16) == 0
+assert os.statvfs('/').f_flag & os.ST_RDONLY
+Path('/workspace/probe.txt').write_text('workspace-writable')
+"""
+    sandbox = DockerExecutor()
+    assert sandbox.probe().startswith("sha256:")
+    result = sandbox([sys.executable, "-c", command], tmp_path, 12)
+    assert result.returncode == 0, result.stdout
+    assert (tmp_path / "probe.txt").read_text() == "workspace-writable"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -14,10 +15,20 @@ class RunCancelled(RuntimeError):
     pass
 
 
+def _stop(process):
+    if os.name != "nt":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    elif process.poll() is None:
+        process.kill()
+
+
 def _capture(argv: list[str], cwd: Path, timeout: int, env=None, cleanup=None, cancelled=None):
     """Drain the pipe continuously while keeping a bounded tail in memory."""
     with subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT) as process:
+                          stderr=subprocess.STDOUT, start_new_session=os.name != "nt") as process:
         output = bytearray()
 
         def drain():
@@ -42,10 +53,13 @@ def _capture(argv: list[str], cwd: Path, timeout: int, env=None, cleanup=None, c
         if code is None:
             if cleanup:
                 cleanup()
-            process.kill()
+            _stop(process)
             process.wait()
             code = 124
-        reader.join(timeout=2)
+        reader.join(timeout=1)
+        if reader.is_alive() and os.name != "nt":
+            _stop(process)
+            reader.join(timeout=1)
         if interrupted:
             raise RunCancelled("Run was cancelled.")
     message = output.decode("utf-8", errors="replace")
@@ -73,6 +87,19 @@ class DockerExecutor:
         self.executable = executable
         self.cancelled = cancelled
 
+    def probe(self) -> str:
+        if not shutil.which(self.executable):
+            raise RuntimeError("Docker CLI unavailable.")
+        try:
+            outcome = subprocess.run([self.executable, "image", "inspect", "--format", "{{.Id}}", self.image],
+                                     capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Docker inspection timed out.") from exc
+        identity = outcome.stdout.strip()
+        if outcome.returncode or not identity.startswith("sha256:"):
+            raise RuntimeError("Docker daemon or local runner image unavailable.")
+        return identity
+
     def command(self, args: list[str], cwd: Path, name: str) -> list[str]:
         if not args or args[0] != sys.executable:
             raise ValueError("Expected a platform-owned Python execution profile")
@@ -85,6 +112,7 @@ class DockerExecutor:
         return [
             self.executable, "run", "--rm", "--init", "--name", name, "--pull", "never",
             "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "--ipc", "none", "--label", "org.agent-harness.execution=validation", "--stop-timeout", "2",
             "--user", f"{uid}:{gid}", "--pids-limit", "64", "--cpus", "1", "--memory", "512m",
             "--memory-swap", "512m", "--ulimit", "fsize=16777216:16777216",
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m",
@@ -101,7 +129,7 @@ class DockerExecutor:
         def cleanup():
             try:
                 subprocess.run([self.executable, "rm", "-f", name], capture_output=True, timeout=8)
-            except subprocess.TimeoutExpired:
+            except (subprocess.TimeoutExpired, OSError):
                 pass
 
         if hasattr(os, "getuid") and os.getuid() == 0:

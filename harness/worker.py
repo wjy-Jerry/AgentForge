@@ -15,7 +15,7 @@ def work_once(store: RunStore, docker: bool = False) -> bool:
         with store.workspace_claim(run_id) as claim:
             if claim is None:
                 continue
-            request, started, approval = claim
+            request, active_seconds, approval = claim
 
             def cancelled():
                 return store.cancel_requested(run_id)
@@ -27,7 +27,7 @@ def work_once(store: RunStore, docker: bool = False) -> bool:
                     result = execute(
                         request, store.root / run_id, lambda kind, data: store.emit(run_id, kind, data),
                         sandbox=DockerExecutor(cancelled=cancelled) if docker else None,
-                        remaining_seconds=request.wall_time_seconds - (time.time() - started),
+                        remaining_seconds=request.wall_time_seconds - active_seconds,
                         cancelled=cancelled, model_history=store.model_calls(run_id), approval=approval,
                     )
             except Exception as exc:

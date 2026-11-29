@@ -142,6 +142,34 @@ def test_collection_regression_is_repairable_with_public_diagnostics(target, tmp
     assert "ImportError: example diagnostic" in json.dumps(model.feedback[1])
 
 
+def test_out_of_plan_edits_are_rejected_before_atomic_same_step_retry(target, tmp_path):
+    _, profile = target
+    events = []
+
+    class OvereagerModel(ScriptedModel):
+        def generate_json(self, **kwargs):
+            data = super().generate_json(**kwargs)
+            if kwargs["schema"] is ChangeSet:
+                context = json.loads(kwargs["user"])
+                edit = data["edits"][0]
+                if edit["path"] == "pkg/helpers.py" and not context.get("previous_edit_rejection"):
+                    data["edits"].append({"operation": "replace", "path": "pkg/api.py",
+                                          "old": "return value()", "new": "return -100"})
+                elif edit["path"] == "pkg/helpers.py":
+                    assert context["previous_edit_rejection"]["rejected_paths"] == ["pkg/api.py"]
+                    edit["new"] = "return 2"
+                else:
+                    assert not context.get("previous_edit_rejection")
+                    edit["new"] = "return value() * 2"
+            return data
+
+    run = run_repository(RepositoryRunRequest(task="scope", engine="parallel"), profile, tmp_path / "run",
+                         lambda kind, row: events.append((kind, row)), model=OvereagerModel(), backend=ScriptedTests())
+    assert run["waiting_approval"] and run["repairs"] == 0
+    assert len([row for kind, row in events if kind == "repository_change"]) == 2
+    assert "return -100" not in (tmp_path / "run/draft.patch").read_text()
+
+
 def test_exact_patches_are_atomic_and_frozen_tests_are_uneditable(target):
     root, profile = target
     changes = {}

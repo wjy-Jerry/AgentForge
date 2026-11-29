@@ -39,6 +39,10 @@ HARNESS_TEST_DOCKER=1 python -m pytest -q tests/test_harness_mvp.py -k real_dock
 
 当前容器限制是无网络、非 root、只读根、全 capability 丢弃、NoNewPrivileges、独立 PID/IPC 和资源限额，只有每次执行的工作副本可写。容器共享系统内核，绑定目录的容量由宿主机文件系统管理。平台仍按单机可信操作者部署，不应把旧版接口或本地开发控制面直接暴露给多租户。
 
+本轮通过 WSL Ubuntu 的临时 Docker Engine 28.5.2 进行了两次构建与复验，最终镜像为 `sha256:fa6138b6031865a772466f20757cc5202aea484ca74861f76f3d2ea15d3351dc`。Docker 运行命令使用预检获得的镜像摘要。最终 Linux 定向 5 项通过，包含 Docker 端到端、安全属性、镜像摘要固定和符号链接用例。daemon 报告启用内存、PID 与 CPU cgroup 能力。`.dockerignore` 将本地构建上下文从实测的 78.95 MB 减少到 3.584 kB。远程 GitHub Actions 尚未触发。
+
+最终 Windows 平台回归 **91 通过、3 跳过**。两个容器用例与符号链接用例在 Linux 定向测试中通过。Edge Playwright **2 通过**。模型协议测试使用 OpenAI SDK 和本地 HTTP 模拟响应，真实模型仍缺 API Key 和模型角色配置。
+
 ## 预算、成本与追踪
 
 API 的 `model_call_limit` 计所有提供方传输尝试，SDK 的自动重试关闭。连接错误、408、429、部分 5xx 最多再试一次，退避和请求超时都受墙钟约束。业务断言失败由图的修复路径处理。模型响应后的 usage 用于可选 Token 和成本准入。提供方未返回足够用量时，有约束的运行停止继续准入；单次在途请求仍可能跨过软上限。对正在等待提供方的调用，取消在请求返回或超时后生效。

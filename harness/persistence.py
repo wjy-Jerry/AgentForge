@@ -10,6 +10,9 @@ from uuid import uuid4
 from harness.contracts import RunRequest
 
 
+_CANCELLED_RESULT = {"completed": False, "reason": "cancelled"}
+
+
 class RunStore:
     def __init__(self, root: Path):
         self.root = root.resolve()
@@ -67,7 +70,7 @@ class RunStore:
             if key is not None:
                 row = db.execute("SELECT id, request FROM runs WHERE idempotency = ?", (key,)).fetchone()
                 if row:
-                    if row["request"] != payload:
+                    if RunRequest.model_validate_json(row["request"]) != request:
                         raise ValueError("Idempotency key already belongs to another payload.")
                     return row["id"]
             run_id = uuid4().hex
@@ -128,11 +131,11 @@ class RunStore:
             row = db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()
             if row["cancel_requested"]:
                 status = "cancelled"
-                result = {"completed": False, "reason": "cancelled"}
+                result = _CANCELLED_RESULT
             else:
                 status = "paused" if result.get("waiting_approval") else ("succeeded" if result.get("completed") else "failed")
             now = time.time()
-            changed = db.execute("""UPDATE runs SET status=?, result=?, finished=?,
+            changed = db.execute("""UPDATE runs SET status=?, result=?, finished=?, approval=NULL,
                                   active_seconds=active_seconds+max(0, ?-coalesce(active_since, ?)), active_since=NULL
                                   WHERE id=? AND status='running'""",
                                  (status, json.dumps(result, ensure_ascii=False), None if status == "paused" else now,
@@ -150,18 +153,23 @@ class RunStore:
             changed = db.execute("""
                 UPDATE runs SET cancel_requested=1,
                     finished=CASE WHEN status IN ('queued','paused') THEN ? ELSE finished END,
+                    result=CASE WHEN status IN ('queued','paused') THEN ? ELSE result END,
+                    approval=CASE WHEN status IN ('queued','paused') THEN NULL ELSE approval END,
                     status=CASE WHEN status IN ('queued','paused') THEN 'cancelled' ELSE status END
                 WHERE id=? AND status IN ('queued','running','paused') AND cancel_requested=0
                 RETURNING status
-            """, (time.time(), run_id)).fetchone()
+            """, (time.time(), json.dumps(_CANCELLED_RESULT), run_id)).fetchone()
             if changed:
-                self._event(db, run_id, "cancelled" if changed["status"] == "cancelled" else "cancel_requested", {})
+                if changed["status"] == "cancelled":
+                    self._event(db, run_id, "cancelled", {"result": _CANCELLED_RESULT})
+                else:
+                    self._event(db, run_id, "cancel_requested", {})
                 return True
         return False
 
     def resume(self, run_id: str, approved: bool) -> bool:
         with self.connect() as db:
-            changed = db.execute("UPDATE runs SET status='queued', approval=? WHERE id=? AND status='paused'",
+            changed = db.execute("UPDATE runs SET status='queued', approval=?, result=NULL WHERE id=? AND status='paused'",
                                  (int(approved), run_id))
             if changed.rowcount:
                 self._event(db, run_id, "approval", {"approved": approved})

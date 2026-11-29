@@ -16,6 +16,7 @@ def work_once(store: RunStore, docker: bool = False) -> bool:
             if claim is None:
                 continue
             request, active_seconds, approval = claim
+            preparation_started = time.perf_counter()
 
             def cancelled():
                 return store.cancel_requested(run_id)
@@ -24,11 +25,13 @@ def work_once(store: RunStore, docker: bool = False) -> bool:
                 if cancelled():
                     result = {"completed": False}
                 else:
+                    sandbox = DockerExecutor(cancelled=cancelled) if docker else None
+                    model_history = store.model_calls(run_id)
+                    remaining = request.wall_time_seconds - active_seconds - (time.perf_counter() - preparation_started)
                     result = execute(
                         request, store.root / run_id, lambda kind, data: store.emit(run_id, kind, data),
-                        sandbox=DockerExecutor(cancelled=cancelled) if docker else None,
-                        remaining_seconds=request.wall_time_seconds - active_seconds,
-                        cancelled=cancelled, model_history=store.model_calls(run_id), approval=approval,
+                        sandbox=sandbox, remaining_seconds=remaining,
+                        cancelled=cancelled, model_history=model_history, approval=approval,
                     )
             except Exception as exc:
                 message = str(exc) if type(exc) in (ValueError, RuntimeError, TimeoutError) else "Execution failed."

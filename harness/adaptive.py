@@ -47,6 +47,7 @@ class GraphState(TypedDict, total=False):
     review_results: Annotated[dict[str, ReviewResult], operator.or_]
     generation_failed: bool
     acceptance: dict
+    initial_acceptance: dict
     initial_failure: bool
     diagnostics: dict
     attempts: int
@@ -238,7 +239,8 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         emit("independent_acceptance", report | {"accepted": check.accepted, "attempt": 0})
         good = check.accepted and batch.nodes["test"].status == "succeeded"
         return {
-            "acceptance": report, "initial_failure": not good, "completed_task": good, "test_report": test,
+            "acceptance": report, "initial_acceptance": report, "initial_failure": not good,
+            "completed_task": good, "test_report": test,
             "diagnostics": {"external": report["failures"], "test_summary": str(test.get("summary", ""))[-3500:],
                             "repairable": check.exit_code == 0 and (not check.accepted
                                 or test.get("test_counts", {}).get("failed", 0) > 0)},
@@ -259,7 +261,7 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
     def approve(state: GraphState):
         decision = interrupt({"candidate": state["candidate"], "attempt": state["attempts"]})
         if decision is not True:
-            return {"completed_task": False}
+            return {"completed_task": False, "acceptance": state.get("initial_acceptance", legacy_initial_acceptance)}
         return {}
 
     def repair(state: GraphState):
@@ -378,9 +380,16 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
     builder.add_edge("finish", END)
 
     config = {"configurable": {"thread_id": batch_id}, "recursion_limit": 24, "max_concurrency": len(REVIEW_ROLES)}
+    legacy_initial_acceptance = None
     with SqliteSaver.from_conn_string(str(workspace / "checkpoint.sqlite")) as saver:
         graph = builder.compile(checkpointer=saver)
         previous = graph.get_state(config)
+        if approval is False and "initial_acceptance" not in previous.values:
+            # Older checkpoint state only retained the current candidate's report.
+            legacy_initial_acceptance = next((
+                snapshot.values["acceptance"] for snapshot in graph.get_state_history(config)
+                if snapshot.values.get("attempts") == 0 and "acceptance" in snapshot.values
+            ), None)
         if not previous.values:
             graph.invoke({}, config)
         elif previous.interrupts:
@@ -392,5 +401,5 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         result = snapshot.values
         waiting = bool(snapshot.interrupts)
     output = workspace / result["candidate"] if result.get("completed_task") and result.get("candidate") else original
-    acceptance = Acceptance.model_validate(result["acceptance"]) if "acceptance" in result else None
+    acceptance = Acceptance.model_validate(result["acceptance"]) if result.get("acceptance") else None
     return engine.store.load_state(batch_id), output, acceptance, result.get("initial_failure"), waiting

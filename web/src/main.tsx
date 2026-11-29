@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { RepositoryPanel } from "./RepositoryPanel";
 import "./styles.css";
 
 const API = "/api/v1/runs";
@@ -219,6 +220,7 @@ function App() {
           </>}
         </section>
       </div>
+      <RepositoryPanel />
       {benchmark && <section className="benchmark" aria-label="引擎评测">
         <h2>引擎评测</h2>
         <p className="muted">{benchmark.manifest.mode === "fixture" ? "离线 fixture" : "真实模型"} · 每任务重复 {benchmark.manifest.repeats} 次</p>

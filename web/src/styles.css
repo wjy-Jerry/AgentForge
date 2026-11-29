@@ -35,6 +35,14 @@ ul, ol { list-style: none; padding: 0; margin: 0; }
 .events li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); border-bottom: 1px solid #e6edf3; padding: .6rem 0; }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .9rem; }
 .benchmark { margin-top: 1rem; }
+.repository-panel { margin-top: 1rem; }
+.repository-panel h3 { margin: 0 0 .8rem; }
+.repository-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: .9rem; }
+.repository-controls input[type="password"], .repository-controls textarea {
+  border: 1px solid #bdcbd9; border-radius: 6px; font: inherit; padding: .5rem .7rem; color: inherit;
+}
+.repository-issue { flex-basis: 100%; min-width: 0; }
+.repository-controls textarea { resize: vertical; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; margin-top: .65rem; white-space: nowrap; text-align: left; }
 th, td { border-bottom: 1px solid #e6edf3; padding: .6rem .55rem; }

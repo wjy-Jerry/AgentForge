@@ -103,6 +103,13 @@ def create_app(root: Path, benchmark: Path | None = None):
             raise HTTPException(404, "Application package not available.")
         return FileResponse(package, filename="application.zip")
 
+    operator_token = os.environ.get("HARNESS_REPOSITORY_API_TOKEN")
+    if operator_token and os.environ.get("HARNESS_REPOSITORY_PROFILES"):
+        from harness.repository_api import repository_router
+        from harness.repository_profiles import load_profiles
+
+        app.include_router(repository_router(root / "repository", load_profiles(), operator_token))
+
     frontend = Path(__file__).resolve().parents[1] / "web" / "dist"
     if (frontend / "index.html").is_file():
         app.mount("/", StaticFiles(directory=frontend, html=True), name="console")

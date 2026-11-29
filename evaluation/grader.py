@@ -1,57 +1,17 @@
 """Run declared HTTP probes in the sandbox and judge responses outside it."""
 from __future__ import annotations
 
-import json
-import sys
 import tempfile
 import time
 from dataclasses import asdict
 from datetime import date, timedelta
 from itertools import groupby
-from math import ceil
 from pathlib import Path
 
 from app.validators.artifacts import ValidationRunner, _copy_application
 from evaluation.cases import Case
 from harness.contracts import Acceptance
-
-_PREFIX = "HARNESS_OBSERVATIONS="
-_PROBE = r"""
-import json
-import re
-import sys
-from fastapi.testclient import TestClient
-from src.api import app
-
-requests = json.loads(sys.argv[1])
-results = {}
-
-def resolve(match):
-    root, *parts = match.group(1).split(".")
-    value = results[root]
-    for key in parts:
-        value = value[int(key)] if isinstance(value, list) else value[key]
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", value):
-        raise ValueError("Response identifier is not a URL-safe segment")
-    return value
-
-with TestClient(app, raise_server_exceptions=False) as client:
-    for request in requests:
-        name = request["name"]
-        try:
-            path = re.sub(r"\{([A-Za-z0-9_.-]+)\}", resolve, request["path"])
-            response = client.request(request["method"], path, json=request["body"], params=request["params"])
-            if len(response.content) > 3000:
-                raise ValueError("Response exceeded benchmark size limit")
-            try:
-                body = response.json()
-            except ValueError:
-                body = response.text
-            results[name] = {"status": response.status_code, "body": body}
-        except Exception as error:
-            results[name] = {"error": type(error).__name__}
-print("HARNESS_OBSERVATIONS=" + json.dumps(results, ensure_ascii=False, separators=(",", ":")))
-"""
+from harness.probe import observe
 
 
 def _prepare(value, anchor: date):
@@ -116,24 +76,14 @@ def grade(case: Case, root: Path, runner: ValidationRunner, *, anchor: date | No
         _copy_application(root, workspace)
         for _, group in groupby(case.requests, key=lambda item: item.process):
             requests = [_prepare(asdict(item), anchor) for item in group]
-            if deadline is not None and deadline <= time.monotonic():
+            timeout = min(30, deadline - time.monotonic()) if deadline is not None else 30
+            if timeout <= 0:
                 exit_code = 124
                 break
-            timeout = min(30, ceil(deadline - time.monotonic())) if deadline is not None else 30
-            result = runner([sys.executable, "-c", _PROBE, json.dumps(requests)], workspace, max(1, timeout))
-            line = next((line for line in reversed((result.stdout or "").splitlines())
-                         if line.startswith(_PREFIX)), None)
-            if result.returncode != 0 or line is None:
-                exit_code = result.returncode or 2
+            batch, exit_code = observe(runner, workspace, requests, timeout)
+            if exit_code:
                 break
-            try:
-                batch = json.loads(line[len(_PREFIX):])
-                if not isinstance(batch, dict) or set(batch) != {item["name"] for item in requests}:
-                    raise ValueError("Invalid observation keys")
-                observations.update(batch)
-            except (ValueError, TypeError):
-                exit_code = 2
-                break
+            observations.update(batch)
     failures = assertions(case, observations)
     if exit_code:
         failures.append({"check": "probe", "detail": f"Probe did not complete (exit {exit_code})"})

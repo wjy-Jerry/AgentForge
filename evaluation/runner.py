@@ -34,9 +34,21 @@ def archive_baseline(sha: str, destination: Path):
                             check=True, capture_output=True, timeout=30)
     with zipfile.ZipFile(io.BytesIO(result.stdout)) as archive:
         archive.extractall(destination)
+    return hashlib.sha256(result.stdout).hexdigest()
 
 
-def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *, specification: bytes | None = None):
+def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *, specification: bytes | None = None,
+               deadline: float | None = None):
+    started = time.monotonic()
+    if deadline is None:
+        deadline = started + request.wall_time_seconds
+
+    def remaining_time():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Historical run exhausted its time budget.")
+        return remaining
+
     spec = folder / "spec.md"
     spec.write_bytes(spec_for(request) if specification is None else specification)
     command = [sys.executable, str(Path(__file__).with_name("legacy_driver.py")),
@@ -53,9 +65,8 @@ def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *,
         env.update(OPENAI_API_KEY="", LLM_STRICT="false")
         if engine == "hardening" and request.task == "vehicles":
             command.append("--fixture")
-    started = time.perf_counter()
     process = subprocess.run(command, cwd=folder, env=env, capture_output=True,
-                             encoding="utf-8", errors="replace", timeout=request.wall_time_seconds)
+                             encoding="utf-8", errors="replace", timeout=remaining_time())
     if process.returncode:
         raise RuntimeError(f"Historical driver failed with exit code {process.returncode}.")
     result = _parse(process.stdout)
@@ -63,10 +74,7 @@ def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *,
     executor = DockerExecutor() if request.mode == "model" else FixtureExecutor()
 
     def runner(args, cwd, timeout):
-        remaining = request.wall_time_seconds - (time.perf_counter() - started)
-        if remaining <= 0:
-            raise TimeoutError("Historical run exhausted its time budget.")
-        return executor(args, cwd, min(timeout, math.ceil(remaining)))
+        return executor(args, cwd, min(timeout, math.ceil(remaining_time())))
 
     acceptance = (evaluate(request.task, output, runner) if (output / "src" / "api.py").is_file()
                   else Acceptance(expected=len(RECORDS if request.task == "records" else VEHICLES), exit_code=2))
@@ -74,7 +82,7 @@ def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *,
         "completed": result["pipeline_status"] == "succeeded" and acceptance.accepted,
         "initial_failure": True if result["repair_attempts"] else None,
         "acceptance": acceptance.model_dump(),
-        "elapsed_ms": round((time.perf_counter() - started) * 1000),
+        "elapsed_ms": round((time.monotonic() - started) * 1000),
     }
 
 
@@ -84,6 +92,7 @@ def summarize(rows: list[dict]):
         attempts = [row for row in rows if row["engine"] == engine]
         count = len(attempts)
         times = sorted(row["elapsed_ms"] for row in attempts)
+        completed_times = sorted(row["elapsed_ms"] for row in attempts if row["completed"])
         expected = sum(row["acceptance"]["expected"] for row in attempts)
         passed = sum(row["acceptance"]["passed"] for row in attempts)
         eligible = [row for row in attempts if row.get("initial_failure") is True]
@@ -101,9 +110,11 @@ def summarize(rows: list[dict]):
             "external_test_pass_rate": passed / expected if expected else None,
             "median_ms": statistics.median(times),
             "p95_ms": times[math.ceil(0.95 * len(times)) - 1],
+            "completed_median_ms": statistics.median(completed_times) if completed_times else None,
+            "completed_p95_ms": completed_times[math.ceil(0.95 * len(completed_times)) - 1] if completed_times else None,
             "input_tokens": token_sum("input_tokens"), "output_tokens": token_sum("output_tokens"),
             "usage_missing_runs": sum(row.get("mode", "model") == "model" and
-                                      (item is None or item["missing_usage_calls"] > 0)
+                                      (item is None or item.get("missing_usage_calls", 0) > 0)
                                       for row, item in zip(attempts, tokens)),
             "repair_eligible": len(eligible),
             "repairs_succeeded": sum(row["completed"] for row in eligible),

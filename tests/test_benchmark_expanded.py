@@ -29,9 +29,9 @@ def test_independent_grader_checks_restart_without_sending_expected_assertions(t
     packet = {"id": "abc", "title": "Survive service restart"}
 
     def runner(args, cwd, timeout):
-        assert "Required observation" not in args[2]
-        assert "expected" not in args[3]
-        requests = json.loads(args[3])
+        assert "Required observation" not in args[-2]
+        assert "expected" not in args[-1]
+        requests = json.loads(args[-1])
         name = requests[0]["name"]
         invocations.append((cwd, name))
         body = packet if name == "created" else [packet]

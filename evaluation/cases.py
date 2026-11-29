@@ -54,6 +54,7 @@ class Case:
             "GET and POST /reservations list and create. Reservation input is "
             "{name,employee_id,mobile,campus,reservation_date,plate_no}. Creation returns success and reservation_id. "
             "POST /reservations/{id}/cancel and /pay cancel and pay. Business rejections return success=false. "
+            "Support the Dongguan and Weifang campuses. "
         )
         return f"# Benchmark: {self.id}\n\n{base}\n\n## Release requirement\n{self.requirement}\n".encode()
 
@@ -84,14 +85,14 @@ def reserve(name, plate, *, campus="Dongguan", day=1):
     })
 
 
-def configure(name, *, enabled=True, quota=2, instruction="East gate"):
-    return R(name, "PUT", "/campuses/Dongguan", {
+def configure(name, *, campus="Dongguan", enabled=True, quota=2, instruction="East gate"):
+    return R(name, "PUT", f"/campuses/{campus}", {
         "weekday_quota": quota, "rest_day_quota": quota, "enabled": enabled, "instruction": instruction,
     })
 
 
-def availability(name):
-    return get(name, "/availability", params={"campus": "Dongguan", "reservation_date": {"$day_offset": 1}})
+def availability(name, *, campus="Dongguan"):
+    return get(name, "/availability", params={"campus": campus, "reservation_date": {"$day_offset": 1}})
 
 
 _CREATE_DELETE = '/records/{created.body.id}'
@@ -104,6 +105,7 @@ CASES = {
              "Create records without a description and round-trip the original title through the list.",
              (create("created", "Check invoices"), get()),
              (C("created", "status", [200, 201], "in"), C("created", "body.id", None, "nonempty"),
+              C("created", "body.title", "Check invoices"), C("listed", "status", 200),
               C("listed", "body", {"$observation": "created.body"}, "contains"))),
         Case("records-delete-idempotency", "records", "development", "basic",
              "Delete a record, then distinguish a repeated delete from the original successful operation.",
@@ -149,15 +151,24 @@ CASES = {
              (configure("configuration", enabled=False), availability("remaining"), reserve("blocked", "鲁G12345")),
              (C("remaining", "body.remaining", 0), C("blocked", "body.success", False))),
         Case("vehicles-date-window", "vehicles", "holdout", "basic",
-             "Reject reservation dates before today and more than seven days ahead.",
-             (reserve("past", "鲁G12345", day=-1), reserve("future", "鲁G12346", day=8),
-              get("all", "/reservations")),
-             (C("past", "body.success", False), C("future", "body.success", False), C("all", "body", []))),
+             "Allow reservations from today through seven days ahead, inclusive. Reject dates outside that window.",
+             (configure("configuration"), reserve("past", "鲁G12345", day=-1),
+              reserve("future", "鲁G12346", day=8), get("all", "/reservations"),
+              reserve("today", "鲁G12345", day=0), reserve("last_day", "鲁G12346", day=7)),
+             (C("configuration", "status", 200), C("past", "body.success", False),
+              C("future", "body.success", False), C("all", "body", []),
+              C("today", "body.success", True), C("last_day", "body.success", True))),
         Case("vehicles-duplicate-across-campus", "vehicles", "development", "stateful",
              "The same plate may only reserve one campus on the same date. Make the check independent of the current availability of the second campus.",
-             (configure("configuration", quota=2), reserve("created", "鲁G12345"),
-              reserve("duplicate", "鲁G12345", campus="Weifang")),
-             (C("created", "body.success", True), C("duplicate", "body.success", False))),
+             (configure("first_campus"), configure("second_campus", campus="Weifang"),
+              reserve("created", "鲁G12345"), availability("second_campus_capacity", campus="Weifang"),
+              reserve("duplicate", "鲁G12345", campus="Weifang"),
+              reserve("different_plate", "鲁G12346", campus="Weifang"),
+              availability("remaining", campus="Weifang")),
+             (C("first_campus", "status", 200), C("second_campus", "status", 200),
+              C("created", "body.success", True), C("second_campus_capacity", "body.remaining", 2),
+              C("duplicate", "body.success", False), C("different_plate", "body.success", True),
+              C("remaining", "body.remaining", 1))),
         Case("vehicles-payment-idempotency", "vehicles", "development", "stateful",
              "Pay a reservation twice and expose the same nonempty payment ID both times.",
              (configure("configuration"), reserve("created", "鲁G12345"),

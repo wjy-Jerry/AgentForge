@@ -1,0 +1,11 @@
+# Optional mini-swe-agent core and the imports needed by its DefaultAgent.
+# Install with --no-deps into a separate target after installing requirements.txt.
+# The comparator supplies its own metered Model and typed Environment.
+mini-swe-agent==2.4.6
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+platformdirs==4.9.2
+rich==14.3.3
+markdown-it-py==4.0.0
+mdurl==0.1.2
+pygments==2.19.2

@@ -1,0 +1,89 @@
+import json
+import os
+import subprocess
+from importlib.util import find_spec
+from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
+
+from evaluation.phase8_external import Decision, run_external
+from harness.repository_profiles import Profile
+from harness.repository_sandbox import RepositoryTestResult
+
+
+def test_external_model_cannot_select_an_unrestricted_tool():
+    with pytest.raises(ValidationError):
+        Decision.model_validate({"actions": [{"kind": "command", "name": "arbitrary"}]})
+    with pytest.raises(ValidationError):
+        Decision.model_validate({"actions": [{"kind": "read", "path": "app.py", "execute": True}]})
+
+
+def git(root, *args):
+    env = {"GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.test",
+           "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.test"}
+    return subprocess.check_output(["git", "-C", str(root), *args], env=os.environ | env).decode().strip()
+
+
+def test_official_miniloop_uses_typed_edits_and_separate_holdout(tmp_path):
+    if not find_spec("minisweagent"):
+        pytest.skip("Optional core is installed separately.")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "--quiet")
+    (repo / "pkg").mkdir()
+    original = "def value():\n    return 0\n"
+    (repo / "pkg" / "app.py").write_bytes(original.encode())
+    git(repo, "add", ".")
+    git(repo, "commit", "--quiet", "-m", "fixture")
+    feedback, holdout = tmp_path / "feedback.py", tmp_path / "private_holdout.py"
+    feedback.write_text("# test fixture", encoding="utf-8")
+    holdout.write_text("# blind fixture", encoding="utf-8")
+    profile = Profile(source=repo, commit=git(repo, "rev-parse", "HEAD"), issue="Return a one from value.",
+                      hidden=feedback, write_roots=("pkg",), model_call_limit=3)
+
+    class Adapter:
+        calls = 0
+
+        def generate_json(self, *, system, user, schema, metadata):
+            assert "# blind fixture" not in system + user
+            self.calls += 1
+            if self.calls == 1:
+                return schema.model_validate({"actions": [
+                    {"kind": "read", "path": "../private_holdout.py"},
+                    {"kind": "read", "path": "pkg/app.py"},
+                ]})
+            payload = json.loads(user)
+            assert any("not an imported source" in str(value) or "repository scope" in str(value)
+                       for value in payload.values())
+            assert any("return 0" in str(value) for value in payload.values())
+            return schema.model_validate({"actions": [
+                {"kind": "edit", "edits": [{"path": "pkg/app.py", "operation": "replace",
+                                           "old": "return 0", "new": "return 1"}]},
+                {"kind": "submit"},
+            ]})
+
+        def usage(self):
+            return {"calls": self.calls, "input_tokens": 999, "output_tokens": 99}
+
+    order = []
+
+    class Backend:
+        def test(self, workspace, *, selector, hidden, timeout):
+            assert timeout > 0
+            order.append(hidden)
+            changed = "return 1" in (workspace / "pkg/app.py").read_text(encoding="utf-8")
+            fails_feedback = not changed and hidden is not None
+            return RepositoryTestResult(1 if fails_feedback else 0,
+                                        {"tests": 1, "failures": int(fails_feedback), "errors": 0, "skipped": 0})
+
+    events = []
+    result = run_external(SimpleNamespace(profile=profile, holdout=holdout), tmp_path / "run",
+                          lambda kind, data: events.append((kind, data)), None, "fixture", Backend(), model=Adapter())
+    assert result["status"] == "succeeded", result
+    assert result["waiting_approval"] and result["metrics"]["independent_passed"] == 1
+    assert order == [None, feedback, None, feedback, holdout]
+    assert git(repo, "status", "--porcelain") == ""
+    assert (tmp_path / "run" / "draft.patch").is_file()
+    assert not (tmp_path / "run" / "application.patch").exists()
+    assert events[0][1]["core"] == "mini-swe-agent"

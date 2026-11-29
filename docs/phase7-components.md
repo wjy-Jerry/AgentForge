@@ -6,7 +6,7 @@ AgentForge 继续使用 SQLite 与 FTS5 管理可更新的证据记忆。第三�
 
 LangMem 0.0.30 安装在项目虚拟环境之外的隔离依赖目录中，与 LangGraph 1.2.24、checkpoint-sqlite 3.1.3、LangChain 1.5.2、LangChain Core 1.8.5、Trustcall 0.0.39 及 Windows Python 3.13.1 组合验证。用官方 `create_manage_memory_tool` 创建 2 条合成记录，关闭 Store 后由第二个 Python 进程用 `create_search_memory_tool` 恢复。第二命名空间读到 0 条，使用无索引 Store 搜索无关关键词却仍返回原命名空间的 2 条，表明该配置没有内容相关性排序。兼容性探测为 1.905 秒，主动禁用了套接字连接和追踪，提供方和 Embedding 请求均为 0。 [LangMem API](https://langchain-ai.github.io/langmem/reference/tools/) · [LangMem 工具源码](https://github.com/langchain-ai/langmem/blob/main/src/langmem/knowledge/tools.py) · [固定发布包](https://pypi.org/project/langmem/0.0.30/)
 
-LangMem 管理器可接受 LangChain `BaseChatModel`，内部可通过 Trustcall 提取，也支持独立查询模型和后台反思。AgentForge 的计量边界是既有 `MeteredAdapter`，LangMem 的模型管理层没有接入此账本。官方工具在此阶段只用于兼容性探测。产品写入仍由独立证据和运行权限约束。学校已验证的模型为聊天模型，不能据此推定学校网关或该模型提供向量生成。在没有验证过的学校 Embedding 服务及计量适配器时，使用本地检索路径。 [LangMem 提取实现](https://github.com/langchain-ai/langmem/blob/main/src/langmem/knowledge/extraction.py) · [DeepSeek Chat Completions 文档](https://api-docs.deepseek.com/api/create-chat-completion/)
+LangMem 管理器可接受 LangChain `BaseChatModel`，内部可通过 Trustcall 提取，也支持独立查询模型和后台反思。AgentForge 的计量边界是既有 `MeteredAdapter`，LangMem 的模型管理层没有接入此账本。官方工具在此阶段只用于兼容性探测。产品写入仍由独立证据和运行权限约束。学校模型目录实测仅返回 1 个可见模型，未发现可用的 Embedding 模型 ID，目录查询未发起推理。学校已验证的聊天接口本身无法证明该网关或该模型具备向量生成能力，因此本阶段使用本地检索路径。 [LangMem 提取实现](https://github.com/langchain-ai/langmem/blob/main/src/langmem/knowledge/extraction.py) · [DeepSeek Chat Completions 文档](https://api-docs.deepseek.com/api/create-chat-completion/)
 
 ## 对照与工程选择
 

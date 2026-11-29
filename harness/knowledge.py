@@ -3,21 +3,49 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import io
 import json
 import re
 import sqlite3
 import subprocess
 from contextlib import closing
+from itertools import islice
 from pathlib import Path, PurePosixPath
 
 from app.config import ROOT_DIR
+from harness.structural_context import StructuralIndex
 
 _CODE_ROOTS = {"app", "harness", "evaluation", "scripts", "prompts", "ui", "web"}
 _EXTENSIONS = {".py", ".ts", ".tsx", ".js", ".md", ".css"}
 
 
-def _git(repo: Path, *args: str):
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, timeout=20).stdout
+def _git(repo: Path, *args: str, input: bytes | None = None):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
+                          input=input, timeout=20).stdout
+
+
+def _snapshot_files(repo: Path, commit: str):
+    entries = _git(repo, "ls-tree", "-rlz", commit).decode("utf-8").split("\0")
+    eligible = []
+    for entry in filter(None, entries):
+        attributes, name = entry.split("\t", 1)
+        mode, kind, blob, size = attributes.split()
+        path = PurePosixPath(name)
+        if (kind == "blob" and mode in {"100644", "100755"} and path.parts[0] in _CODE_ROOTS
+                and path.suffix in _EXTENSIONS and not any(part.startswith(".") for part in path.parts)
+                and int(size) <= 192_000):
+            eligible.append((name, blob, int(size)))
+    pending = iter(eligible)
+    while batch := list(islice(pending, 32)):
+        requests = "".join(f"{blob}\n" for _, blob, _ in batch).encode("ascii")
+        stream = io.BytesIO(_git(repo, "cat-file", "--batch", input=requests))
+        for name, blob, size in batch:
+            if stream.readline() != f"{blob} blob {size}\n".encode("ascii"):
+                raise ValueError("Unexpected Git object header")
+            data = stream.read(size)
+            if len(data) != size or stream.read(1) != b"\n":
+                raise ValueError("Unexpected Git object length")
+            yield name, data
 
 
 def _chunks(path: str, text: str):
@@ -41,6 +69,7 @@ class CodeKnowledge:
     def __init__(self, database: Path, repo: Path = ROOT_DIR):
         self.database = database
         self.repo = repo
+        self._structural_snapshot: tuple[str, StructuralIndex] | None = None
         database.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(database, timeout=20)) as db, db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -66,17 +95,7 @@ class CodeKnowledge:
             if found:
                 return commit, found[0]
             files = 0
-            entries = _git(self.repo, "ls-tree", "-rz", commit).decode("utf-8").split("\0")
-            for entry in filter(None, entries):
-                attributes, name = entry.split("\t", 1)
-                mode, kind, blob = attributes.split()
-                path = PurePosixPath(name)
-                if (kind != "blob" or mode not in {"100644", "100755"} or path.parts[0] not in _CODE_ROOTS
-                        or path.suffix not in _EXTENSIONS or any(part.startswith(".") for part in path.parts)):
-                    continue
-                if int(_git(self.repo, "cat-file", "-s", blob)) > 192_000:
-                    continue
-                raw = _git(self.repo, "cat-file", "blob", blob)
+            for name, raw in _snapshot_files(self.repo, commit):
                 digest = hashlib.sha256(raw).hexdigest()
                 rows = _chunks(name, raw.decode("utf-8", errors="replace"))
                 db.executemany("INSERT INTO code VALUES (?,?,?,?,?,?,?)",
@@ -84,6 +103,22 @@ class CodeKnowledge:
                 files += 1
             db.execute("INSERT INTO indexed VALUES (?,?)", (commit, files))
             return commit, files
+
+    def structural_index(self, commit: str) -> StructuralIndex:
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ValueError("Structural context requires an exact Git commit ID")
+        cached = self._structural_snapshot
+        if cached is not None and cached[0] == commit:
+            return cached[1]
+        confirmed = _git(self.repo, "rev-parse", "--verify", "--end-of-options", commit + "^{commit}").decode().strip()
+        if confirmed != commit:
+            raise ValueError("Structural context requires a Git commit object")
+        index = StructuralIndex(_snapshot_files(self.repo, commit), source="git", commit_sha=commit)
+        self._structural_snapshot = (commit, index)
+        return index
+
+    def search_structural(self, commit: str, query: str, limit: int = 4):
+        return self.structural_index(commit).search(query, limit)
 
     def search(self, commit: str, query: str, limit: int = 4):
         terms = list(dict.fromkeys(re.findall(r"\w+", query.lower())[:32]))

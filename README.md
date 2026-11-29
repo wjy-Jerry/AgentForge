@@ -6,6 +6,8 @@
 
 ## Agent Harness 升级
 
+Phase 7 增加仓库任务的可验证跨任务记忆、预算内注入和 On/Off 配对评测。 [架构与测试](docs/phase7-memory.md) · [开源组件实证](docs/phase7-components.md)
+
 Phase 6 将离线 fixture、脚本模拟和真实 LLM 分开评测，支持固定任务版本、共享请求预算和盲评。 [评测协议与复现](docs/phase6-evaluation.md)
 
 Phase 5 增加固定 Git 版本的仓库任务，提供受限代码编辑、Docker 回归、独立验收与待审补丁预览。 [仓库任务运行与验证](docs/phase5-repository-agent.md)

@@ -41,8 +41,8 @@ class Plan(BaseModel):
         return [step.role for step in self.steps if step.role not in done and set(step.after) <= done]
 
 
-def make_plan(model, spec: str, context=None) -> Plan:
-    if getattr(model, "available", False):
+def make_plan(model, spec: str, context=None, *, parallel_reviews: bool = False) -> Plan:
+    if getattr(model, "available", False) and not parallel_reviews:
         return model.generate_json(
             system="Plan a benign software build. Required design, code (after design), test (after code). "
                    "Optionally add read-only review for business-rule evidence and contract_review for source "

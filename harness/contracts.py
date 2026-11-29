@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Task = Literal["records", "vehicles"]
-Engine = Literal["hardening", "fixed", "adaptive"]
+Engine = Literal["hardening", "fixed", "adaptive", "auto"]
 Mode = Literal["fixture", "model"]
 ToolName = Literal["read_file", "search_repo", "apply_patch"]
 
@@ -14,6 +14,9 @@ class RunRequest(BaseModel):
 
     task: Task
     engine: Engine = "fixed"
+    routing_policy: Literal["rules", "assisted"] = "rules"
+    parallel_reviews: bool = False
+    context_token_limit: int = Field(default=24000, ge=512, le=128000)
     mode: Mode = "fixture"
     spec: str | None = Field(default=None, min_length=1, max_length=48_000)
     source_commit: str | None = Field(default=None, pattern="^[0-9a-f]{40}$")
@@ -33,8 +36,10 @@ class RunRequest(BaseModel):
             raise ValueError("Fixture runs use a registered specification. Use model mode for an uploaded specification.")
         if self.scenario == "repair_demo" and (self.mode != "fixture" or self.task != "records"):
             raise ValueError("The controlled repair demo is only available for offline records.")
-        if (self.source_commit or self.require_approval) and self.engine != "adaptive":
+        if (self.source_commit or self.require_approval or self.parallel_reviews) and self.engine not in {"adaptive", "auto"}:
             raise ValueError("Project knowledge and repair approval are used by the adaptive engine.")
+        if self.routing_policy == "assisted" and self.engine != "auto":
+            raise ValueError("Assisted routing requires the auto engine.")
         if len(set(self.allowed_tools)) != len(self.allowed_tools) or len(self.allowed_tools) > 3:
             raise ValueError("Each permitted tool may be listed once.")
         return self

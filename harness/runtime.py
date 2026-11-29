@@ -126,6 +126,8 @@ def execute(
     model_history=(),
     approval: bool | None = None,
     specification: bytes | None = None,
+    routing_advisor=None,
+    knowledge_database: Path | None = None,
 ):
     started = time.perf_counter()
     if remaining_seconds is not None and remaining_seconds <= 0:
@@ -150,6 +152,20 @@ def execute(
 
     guard()
     model = model if model is not None else resolve_model(request, emit, deadline, model_history)
+    if request.engine == "auto":
+        from harness.routing import route
+
+        content = spec_for(request) if specification is None else specification
+
+        def attempt(selected, target):
+            return execute(selected, target, emit, sandbox=sandbox, model=model,
+                           remaining_seconds=guard(), cancelled=cancelled, approval=approval,
+                           specification=content, knowledge_database=workspace.parent / "knowledge.sqlite")
+
+        advisor = routing_advisor if routing_advisor is not None else model if request.mode == "model" else None
+        result = route(request, workspace, emit, guard, content, model, advisor, attempt)
+        return {**result, "elapsed_ms": round((time.perf_counter() - started) * 1000),
+                "model_usage": model.usage() if isinstance(model, MeteredAdapter) else None}
     executor = sandbox if sandbox is not None else (
         DockerExecutor(cancelled=cancelled) if request.mode == "model" else FixtureExecutor(cancelled)
     )
@@ -210,7 +226,7 @@ def execute(
     if request.engine == "adaptive":
         from harness.adaptive import adaptive_pipeline
         from harness.knowledge import CodeKnowledge
-        knowledge = CodeKnowledge(workspace.parent / "knowledge.sqlite") if request.source_commit else None
+        knowledge = CodeKnowledge(knowledge_database or workspace.parent / "knowledge.sqlite") if request.source_commit else None
         batch, output, adaptive_acceptance, initial_failure, waiting = adaptive_pipeline(
             engine, batch.batch_id, workspace, request, emit, knowledge, approval
         )

@@ -164,7 +164,7 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
             notes = get_project_context(emit=emit, deadline=getattr(getattr(engine.llm, "ledger", None), "deadline", None))
             if notes:
                 project_context = {**(project_context or {}), "external_project_notes": notes}
-        proposed = make_plan(engine.llm, spec, project_context)
+        proposed = make_plan(engine.llm, spec, project_context, parallel_reviews=request.parallel_reviews)
         payload = proposed.model_dump()
         engine.store.write_json(workspace / "plan.json", payload)
         emit("plan_created", payload)

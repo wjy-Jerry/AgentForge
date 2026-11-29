@@ -14,7 +14,9 @@ from app.adapters.openai_adapter import OpenAIAdapter
 
 
 class ModelBudgetExceeded(LLMError):
-    pass
+    def __init__(self, message: str, *, reason: str | None = None):
+        super().__init__(message)
+        self.reason = reason
 
 
 class Pricing:
@@ -86,22 +88,27 @@ class ProviderLedger:
         self.token_limit = token_limit
         self.cost_limit = cost_limit
         self.retries = retries
+        self.global_budget = None
+        self.global_run_id = None
         self._lock = threading.Lock()
         if cost_limit is not None and self.pricing is None:
             raise ValueError("A model cost limit needs HARNESS_PRICING_FILE.")
 
-    def _reserve(self, model, retry: int):
+    def _reserve(self, request, retry: int):
+        model = request.get("model")
+        ticket = None
         with self._lock:
             if len(self.calls) >= self.limit:
-                raise ModelBudgetExceeded("Model call budget exhausted.")
+                raise ModelBudgetExceeded("Model call budget exhausted.", reason="run_call_limit")
             if self.token_limit is not None:
                 tokens = 0
                 for call in self.calls:
                     if call.get("input_tokens") is None or call.get("output_tokens") is None:
-                        raise ModelBudgetExceeded("Token budget cannot admit calls with prior unknown usage.")
+                        raise ModelBudgetExceeded("Token budget cannot admit calls with prior unknown usage.",
+                                                  reason="run_token_usage_unknown")
                     tokens += call["input_tokens"] + call["output_tokens"]
                 if tokens >= self.token_limit:
-                    raise ModelBudgetExceeded("Model token budget exhausted.")
+                    raise ModelBudgetExceeded("Model token budget exhausted.", reason="run_token_limit")
             if self.cost_limit is not None:
                 if model not in self.pricing.rates:
                     raise ModelBudgetExceeded("Requested model has no configured rate.")
@@ -116,9 +123,19 @@ class ProviderLedger:
             record = {"model": model, "ordinal": len(self.calls) + 1}
             if retry:
                 record["retry"] = retry
+            if self.global_budget is not None:
+                ticket, request = self.global_budget.reserve(
+                    request, run_id=self.global_run_id, run_token_limit=self.token_limit,
+                )
+                record["global_reservation_id"] = ticket
             self.calls.append(record)
-        self.emit("model_call_started", record.copy())
-        return record
+        try:
+            self.emit("model_call_started", record.copy())
+        except BaseException:
+            if ticket is not None:
+                self.global_budget.unsent(ticket)
+            raise
+        return record, request, ticket
 
     def invoke(self, method, **kwargs):
         for retry in range(self.retries + 1):
@@ -128,9 +145,23 @@ class ProviderLedger:
                 if remaining <= 0:
                     raise TimeoutError("Run time budget exhausted.")
                 kwargs["timeout"] = min(60.0, remaining)
-            record = self._reserve(kwargs.get("model"), retry)
             try:
-                response = method(**kwargs)
+                record, request, ticket = self._reserve(kwargs, retry)
+            except ModelBudgetExceeded as error:
+                if self.global_budget is not None:
+                    self.emit("provider_budget_denied", {
+                        "reason": error.reason or "run_budget_limit", "next_ordinal": len(self.calls) + 1,
+                    })
+                raise
+            if ticket is not None and self.deadline is not None:
+                remaining = self.deadline - time.perf_counter()
+                if remaining <= 0:
+                    self.global_budget.unsent(ticket)
+                    raise TimeoutError("Run time budget exhausted before model dispatch.")
+                request["timeout"] = min(60.0, remaining)
+            call_error = None
+            try:
+                response = method(**request)
                 usage = getattr(response, "usage", None)
                 details = getattr(usage, "input_tokens_details", None) or getattr(usage, "prompt_tokens_details", None)
                 cached = _token(details, "cached_tokens")
@@ -142,17 +173,22 @@ class ProviderLedger:
                               output_tokens=output_tokens,
                               cached_input_tokens=cached if cached is not None and input_tokens is not None
                               and cached <= input_tokens else None)
+                if ticket is not None and (reported_total := _token(usage, "total_tokens")) is not None:
+                    record["provider_total_tokens"] = reported_total
                 if self.pricing is not None:
                     charge = self.pricing.cost(record)
                     record["pricing_version"] = self.pricing.version
                     record["estimated_cost_usd"] = str(charge) if charge is not None else None
                 return response
-            except Exception as error:
+            except BaseException as error:
+                call_error = error
                 record["error_class"] = type(error).__name__
-                if retry >= self.retries or not _transient(error):
+                if not isinstance(error, Exception) or retry >= self.retries or not _transient(error):
                     raise
             finally:
                 record["duration_ms"] = round((time.perf_counter() - started) * 1000)
+                if ticket is not None:
+                    self.global_budget.finish(ticket, record, call_error)
                 self.emit("model_call", record.copy())
             delay = 0.25 * (2 ** retry)
             if self.deadline is not None and time.perf_counter() + delay >= self.deadline:
@@ -194,6 +230,13 @@ class MeteredAdapter(OpenAIAdapter):
 
     def _request(self, method, **kwargs):
         return self.ledger.invoke(method, **kwargs)
+
+    def _validation_error_summary(self, exc):
+        if self.ledger.global_budget is not None:
+            self.ledger.emit("model_response_invalid", {
+                "error_class": type(exc).__name__, "ordinal": len(self.ledger.calls),
+            })
+        return super()._validation_error_summary(exc)
 
     def usage(self):
         return self.ledger.usage()

@@ -16,7 +16,8 @@ class ScriptedRepairAdapter(MockLLMAdapter):
         schema = kwargs["schema"]
         if schema is Plan:
             return Plan(steps=[
-                Step(role="test", after=["code"]), Step(role="review", after=["code"]),
+                Step(role="test", after=["code", "review", "contract_review"]), Step(role="review", after=["code"]),
+                Step(role="contract_review", after=["code"]),
                 Step(role="code", after=["design"]), Step(role="design", after=[]),
             ])
         if schema is ReadCall:

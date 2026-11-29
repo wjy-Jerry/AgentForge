@@ -1,57 +1,149 @@
 from __future__ import annotations
 
+import ast
 import json
+import operator
 import shutil
+import sqlite3
 from pathlib import Path
-from typing import TypedDict
+from time import perf_counter
+from typing import Annotated, TypedDict
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import Command, interrupt
+from langgraph.types import Command, Send, interrupt
 
 from app.orchestrator.state import BatchState
 from app.storage.file_store import FileStore
 from app.validators.artifacts import CodeValidator, TestValidator, ValidationError
 from harness.acceptance import evaluate
-from harness.context import search, version
+from harness.context import search, source_files, version
 from harness.contracts import Acceptance, RunRequest
-from harness.planning import Plan, make_plan
+from harness.planning import REVIEW_ROLES, Plan, Role, make_plan
 from harness.tools import PatchCall, ReadCall, apply_patch, read
+
+
+class ReviewResult(TypedDict):
+    findings: list[dict]
+    unresolved_routes: list[str]
+    duration_ms: int
+    error_type: str | None
+
+
+class ReviewJob(TypedDict):
+    role: Role
+    query: str
+    routes: list[tuple[str, str]]
 
 
 class GraphState(TypedDict, total=False):
     plan: dict
     completed: list[str]
     review: list[dict]
+    review_wave: list[Role]
+    review_version: str
+    review_query: str
+    review_routes: list[tuple[str, str]]
+    review_results: Annotated[dict[str, ReviewResult], operator.or_]
     generation_failed: bool
     acceptance: dict
     initial_failure: bool
     diagnostics: dict
     attempts: int
+    tool_attempts: int
     signatures: list[str]
     candidate: str
     test_report: dict
     completed_task: bool
 
 
-class ReviewState(TypedDict, total=False):
-    query: str
-    findings: list[dict]
+def contract_evidence(root: Path, routes: list[tuple[str, str]]) -> tuple[list[dict], list[str]]:
+    """Locate static route declarations without importing generated application code."""
+    expected = {(method, path) for method, path in routes}
+    matches = {}
+    for path in source_files(root):
+        if path.suffix != ".py":
+            continue
+        source = path.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        for node in ast.walk(ast.parse(source, filename=path.name)):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for decorator in node.decorator_list:
+                if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+                    continue
+                argument = decorator.args[0] if decorator.args else next(
+                    (keyword.value for keyword in decorator.keywords if keyword.arg == "path"), None
+                )
+                if not isinstance(argument, ast.Constant) or not isinstance(argument.value, str):
+                    continue
+                route = (decorator.func.attr.upper(), argument.value)
+                if route in expected and route not in matches:
+                    start = decorator.lineno
+                    end = min(node.end_lineno or node.lineno, start + 11)
+                    matches[route] = {
+                        "path": path.relative_to(root).as_posix(), "lines": f"{start}-{end}",
+                        "text": "\n".join(lines[start - 1:end])[:1000],
+                    }
+    citations = [matches[(method, path)] for method, path in routes if (method, path) in matches][:4]
+    return citations, [f"{method} {path}" for method, path in routes if (method, path) not in matches]
 
 
-def reviewer(root: Path):
-    def collect(state: ReviewState):
-        return {"findings": search(root, state["query"], limit=3)}
-    graph = StateGraph(ReviewState)
-    graph.add_node("collect", collect)
-    graph.add_edge(START, "collect")
-    graph.add_edge("collect", END)
-    return graph.compile()
+def collect_review(root: Path, job: ReviewJob) -> tuple[list[dict], list[str]]:
+    if job["role"] == "contract_review":
+        return contract_evidence(root, job["routes"])
+    return search(root, job["query"], limit=3), []
+
+
+class ToolDenied(ValueError):
+    """A model-selected operation could not enter the execution boundary."""
+
+
+class RepairToolGate:
+    def __init__(self, store: FileStore, prior: int, request: RunRequest, emit):
+        self.store = store
+        self.path = store.root_dir / "tool-journal.json"
+        self.entries = store.read_json(self.path) if self.path.is_file() else []
+        self.prior = prior
+        self.allowed = request.allowed_tools
+        self.limit = request.tool_call_limit
+        self.emit = emit
+
+    @property
+    def attempts(self) -> int:
+        return self.prior + len(self.entries)
+
+    def authorize(self, tool: str, slot: str) -> int:
+        previous = next((entry for entry in self.entries if entry["slot"] == slot), None)
+        if previous:
+            # A crash can happen between dispatch and checkpoint. The original workspace remains publishable.
+            self.emit("tool_denied", {"tool": tool, "tool_call": previous["tool_call"], "reason": "already_reserved"})
+            raise ToolDenied("An in-flight tool reservation cannot be replayed implicitly")
+        reason = "budget_exhausted" if self.attempts >= self.limit else ("permission_denied" if tool not in self.allowed else None)
+        operation = {"tool": tool, "slot": slot, "tool_call": self.attempts + 1, "reason": reason}
+        self.entries.append(operation)
+        self.store.write_json(self.path, self.entries)
+        if reason:
+            self.emit("tool_denied", operation)
+            raise ToolDenied(reason)
+        self.emit("tool_started", operation)
+        return operation["tool_call"]
+
+    def execute(self, tool, slot, function, *arguments):
+        call = self.authorize(tool, slot)
+        started = perf_counter()
+        try:
+            result = function(*arguments)
+        except Exception as exc:
+            self.emit("tool_failed", {"tool": tool, "tool_call": call,
+                                      "duration_ms": round((perf_counter() - started) * 1000),
+                                      "error_type": type(exc).__name__})
+            raise
+        return result, {"tool": tool, "tool_call": call, "duration_ms": round((perf_counter() - started) * 1000)}
 
 
 def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunRequest, emit, knowledge=None, approval=None):
     original = engine.store.output_batch_dir(batch_id)
-    review_graph = reviewer(original)
 
     def plan(_state):
         batch = engine.store.load_state(batch_id)
@@ -65,38 +157,76 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
             emit("project_context", {"commit": commit, "indexed_files": count, "citations": [
                 {key: hit[key] for key in ("path", "start", "end", "digest")} for hit in matches
             ]})
+        if request.mode == "model":
+            from harness.mcp_tools import get_project_context
+
+            notes = get_project_context(emit=emit, deadline=getattr(getattr(engine.llm, "ledger", None), "deadline", None))
+            if notes:
+                project_context = {**(project_context or {}), "external_project_notes": notes}
         proposed = make_plan(engine.llm, spec, project_context)
         payload = proposed.model_dump()
         engine.store.write_json(workspace / "plan.json", payload)
         emit("plan_created", payload)
-        return {"plan": payload, "completed": [], "attempts": 0, "signatures": []}
+        return {"plan": payload, "completed": [], "attempts": 0, "tool_attempts": 0, "signatures": []}
 
     def perform(state: GraphState):
-        role = Plan.model_validate(state["plan"]).ready(state["completed"])
-        if role is None:
+        ready = Plan.model_validate(state["plan"]).ready(state["completed"])
+        if not ready:
             return {}
+        reviews = [role for role in ready if role in REVIEW_ROLES]
+        if reviews:
+            manifest = engine.store.read_json(original / "code_manifest.json")
+            source_version = version(original)
+            routes = [(route["method"].upper(), route["path"]) for route in manifest["api_routes"][:40]]
+            emit("subagent_wave_started", {"nodes": reviews, "workspace_version": source_version})
+            return {
+                "review_wave": reviews, "review_version": source_version, "review_routes": routes,
+                "review_query": " ".join(manifest.get("business_rules", []))[:4000] or "health validation",
+            }
+        role = ready[0]
         batch = engine.store.load_state(batch_id)
         emit("node_started", {"node": role})
-        update: GraphState = {"completed": [*state["completed"], role]}
-        if role == "review":
-            manifest = engine.store.read_json(original / "code_manifest.json")
-            query = " ".join(manifest.get("business_rules", [])) or "health validation"
-            findings = review_graph.invoke({"query": query})["findings"]
-            update["review"] = findings
-            emit("subagent_result", {"node": role, "citations": [
-                {"path": row["path"], "lines": row["lines"]} for row in findings
-            ]})
-            status = "succeeded"
-        else:
-            if batch.nodes[role].status != "succeeded":
-                batch = engine._execute_node_with_retries(batch, role)
-            status = batch.nodes[role].status
-            update["generation_failed"] = status == "failed" and role != "test"
+        if batch.nodes[role].status != "succeeded":
+            batch = engine._execute_node_with_retries(batch, role)
+        status = batch.nodes[role].status
         emit("node_finished", {"node": role, "status": status})
-        return update
+        return {"completed": [*state["completed"], role], "generation_failed": status == "failed" and role != "test"}
 
     def after_step(state: GraphState):
-        return "verify" if state.get("generation_failed") or Plan.model_validate(state["plan"]).ready(state["completed"]) is None else "step"
+        if state.get("review_wave"):
+            return [
+                Send("review_worker", {"role": role, "query": state["review_query"], "routes": state["review_routes"]})
+                for role in state["review_wave"]
+            ]
+        return "verify" if state.get("generation_failed") or not Plan.model_validate(state["plan"]).ready(state["completed"]) else "step"
+
+    def review_worker(job: ReviewJob):
+        started = perf_counter()
+        error = None
+        try:
+            findings, unresolved = collect_review(original, job)
+        except (OSError, sqlite3.Error, SyntaxError) as exc:
+            findings, unresolved = [], []
+            error = type(exc).__name__
+        result: ReviewResult = {"findings": findings, "unresolved_routes": unresolved,
+                                "duration_ms": round((perf_counter() - started) * 1000), "error_type": error}
+        return {"review_results": {job["role"]: result}}
+
+    def join_reviews(state: GraphState):
+        roles = state["review_wave"]
+        ordered = [(role, state["review_results"][role]) for role in roles]
+        changed = state["review_version"] != version(original)
+        failed = changed or any(result["error_type"] for _, result in ordered)
+        emit("subagent_wave_finished", {"nodes": roles, "workspace_version": state["review_version"],
+                                         "status": "failed" if failed else "succeeded", "source_changed": changed})
+        findings = []
+        for role, result in ordered:
+            citations = [{"path": row["path"], "lines": row["lines"]} for row in result["findings"]]
+            emit("subagent_result", {"node": role, "citations": citations, "duration_ms": result["duration_ms"],
+                                     "error_type": result["error_type"], "unresolved_routes": result["unresolved_routes"]})
+            findings.extend({**row, "reviewer": role} for row in result["findings"])
+        return {"completed": [*state["completed"], *roles], "review_wave": [], "generation_failed": failed,
+                "review": [*state.get("review", []), *findings] if not failed else state.get("review", [])}
 
     def verify(state: GraphState):
         batch = engine.store.load_state(batch_id)
@@ -118,6 +248,7 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         diagnostics = state.get("diagnostics", {})
         return ("repair" if diagnostics.get("repairable") and not state.get("completed_task")
                 and state.get("attempts", 0) < request.repair_limit
+                and state.get("tool_attempts", 0) < request.tool_call_limit
                 and getattr(engine.llm, "available", False) else "finish")
 
     def after_repair(state: GraphState):
@@ -139,23 +270,34 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
         receipt = folder / "receipt.json"
         if receipt.is_file():
             return candidate_store.read_json(receipt)
+        gate = RepairToolGate(candidate_store, state.get("tool_attempts", 0), request, emit)
         candidate = candidate_store.output_batch_dir(batch_id)
         source = workspace / state["candidate"] if state.get("candidate") else original
         shutil.copytree(source, candidate, dirs_exist_ok=True)
         current_version = version(candidate)
-        emit("repair_started", {"attempt": iteration, "workspace_version": current_version})
-        emit("plan_revised", {"revision": iteration + 1, "node": "repair", "diagnostics": diagnostics["external"]})
+        emit("repair_started", {"attempt": iteration, "workspace_version": current_version,
+                                "diagnostics": diagnostics["external"]})
         update = {"attempts": iteration, "completed_task": False}
         try:
+            if "apply_patch" not in gate.allowed:
+                gate.authorize("apply_patch", "patch")
             query = json.dumps(diagnostics, ensure_ascii=False)[-3200:]
-            context = search(candidate, query + " validation title", limit=3)
-            read_call = engine.llm.generate_json(
-                system="Choose one read-only code tool. read_file accepts a source path. search_repo accepts a query.",
-                user=json.dumps({"diagnostics": diagnostics, "retrieved": context}, ensure_ascii=False),
-                schema=ReadCall, metadata={"node_id": "code"},
-            )
-            observation = read(candidate, read_call)
-            emit("tool_finished", {"tool": read_call.name, "argument": read_call.argument})
+            context = search(candidate, query + " validation title", limit=3) if "search_repo" in gate.allowed else []
+            read_choices = [name for name in ("read_file", "search_repo") if name in gate.allowed]
+            observation = None
+            if read_choices:
+                read_call = engine.llm.generate_json(
+                    system=f"Choose one permitted read-only code tool from {', '.join(read_choices)}. "
+                           "read_file accepts a source path. search_repo accepts a query.",
+                    user=json.dumps({"diagnostics": diagnostics, "retrieved": context}, ensure_ascii=False),
+                    schema=ReadCall, metadata={"node_id": "code"},
+                )
+                observation, trace = gate.execute(read_call.name, "read", read, candidate, read_call)
+                target = ({"path": read_call.argument} if read_call.name == "read_file"
+                          else {"query_chars": len(read_call.argument)})
+                emit("tool_finished", {**trace, **target})
+            if gate.attempts >= gate.limit:
+                gate.authorize("apply_patch", "patch")
             patch = engine.llm.generate_json(
                 system="Make a localized edit to fix the implementation. Tests are frozen. Return exact old and new "
                        "text for existing application code and the expected workspace_version.",
@@ -164,13 +306,13 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
                 }, ensure_ascii=False),
                 schema=PatchCall, metadata={"node_id": "code"},
             )
-            diff = apply_patch(candidate, patch)
+            diff, trace = gate.execute("apply_patch", "patch", apply_patch, candidate, patch)
+            emit("tool_finished", {**trace, "attempt": iteration, "diff": diff[:9000]})
             fingerprint = version(candidate)
             if fingerprint in state["signatures"]:
                 raise ValueError("Candidate repeats a previously tried source version")
             update["signatures"] = [*state["signatures"], fingerprint]
             candidate_store.write_text(folder / "repair.diff", diff)
-            emit("tool_finished", {"tool": "apply_patch", "attempt": iteration, "diff": diff[:9000]})
             batch = engine.store.load_state(batch_id).model_copy(deep=True)
             spec = candidate_store.copy_spec(batch_id=batch_id, source_path=engine.store.resolve(batch.spec_path))
             batch.spec_path = candidate_store.relpath(spec)
@@ -192,14 +334,19 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
                 diagnostics={"external": external.failures, "test_summary": str(test_report.get("summary", ""))[-3500:],
                              "repairable": external.exit_code == 0},
             )
+        except ToolDenied as exc:
+            emit("repair_rejected", {"attempt": iteration, "reason": str(exc)})
+            update["diagnostics"] = {**diagnostics, "patch_error": str(exc),
+                                     "repairable": "apply_patch" in gate.allowed and gate.attempts < gate.limit}
         except (ValueError, SyntaxError, ValidationError) as exc:
             emit("repair_rejected", {"attempt": iteration, "reason": str(exc)[:500]})
             update["diagnostics"] = {**diagnostics, "patch_error": str(exc)[:500]}
         except Exception as exc:
             emit("repair_rejected", {"attempt": iteration, "reason": type(exc).__name__})
             update["diagnostics"] = {**diagnostics, "repairable": False}
+        update["tool_attempts"] = gate.attempts
         candidate_store.write_json(receipt, update)
-        emit("repair_finished", {"attempt": iteration, "verified": update["completed_task"]})
+        emit("repair_finished", {"attempt": iteration, "verified": update["completed_task"], "tool_attempts": gate.attempts})
         return update
 
     def finish(state: GraphState):
@@ -217,17 +364,20 @@ def adaptive_pipeline(engine, batch_id: str, workspace: Path, request: RunReques
 
     builder = StateGraph(GraphState)
     for name, function in (("plan", plan), ("step", perform), ("verify", verify), ("repair", repair),
+                           ("review_worker", review_worker), ("join_reviews", join_reviews),
                            ("approve", approve), ("finish", finish)):
         builder.add_node(name, function)
     builder.add_edge(START, "plan")
     builder.add_edge("plan", "step")
     builder.add_conditional_edges("step", after_step, {"step": "step", "verify": "verify"})
+    builder.add_edge("review_worker", "join_reviews")
+    builder.add_conditional_edges("join_reviews", after_step, {"step": "step", "verify": "verify"})
     builder.add_conditional_edges("verify", after_verify, {"repair": "repair", "finish": "finish"})
     builder.add_conditional_edges("repair", after_repair, {"repair": "repair", "finish": "finish", "approve": "approve"})
     builder.add_edge("approve", "finish")
     builder.add_edge("finish", END)
 
-    config = {"configurable": {"thread_id": batch_id}, "recursion_limit": 24}
+    config = {"configurable": {"thread_id": batch_id}, "recursion_limit": 24, "max_concurrency": len(REVIEW_ROLES)}
     with SqliteSaver.from_conn_string(str(workspace / "checkpoint.sqlite")) as saver:
         graph = builder.compile(checkpointer=saver)
         previous = graph.get_state(config)

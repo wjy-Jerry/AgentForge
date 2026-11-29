@@ -137,20 +137,24 @@ def _normalized_score(summary):
     return summary["passed"] and passed == expected, passed, expected
 
 
-def _run_repo(task, cell, work, emit, events, budget, run_id, backend):
+def _run_repo(task, cell, work, emit, events, budget, run_id, backend, *,
+              configured=None, memory=None):
     if task.profile is None or task.holdout is None:
         return {"status": "blocked", "reason": "missing_pinned_repository", "completed": False}
     if task.profile.hidden.resolve() == task.holdout.resolve():
         raise ValueError("Holdout cannot be the feedback test file.")
-    policy, profile = _repo_policy(cell["arm"], task.profile)
-    request = RepositoryRunRequest(task=task.id, **policy)
+    if configured is None:
+        policy, profile = _repo_policy(cell["arm"], task.profile)
+        request = RepositoryRunRequest(task=task.id, **policy)
+    else:
+        request, profile = configured
     model = model_for(profile, emit, time.perf_counter() + profile.wall_time_seconds, [])
     model.ledger.global_budget = budget
     model.ledger.global_run_id = run_id
     started = time.monotonic()
     outcome = {}
     try:
-        outcome = run_repository(request, profile, work, emit, backend=backend, model=model)
+        outcome = run_repository(request, profile, work, emit, backend=backend, model=model, memory=memory)
     except Exception as exc:
         outcome = {"completed": False, "reason": type(exc).__name__}
         emit("runner_exception", {"error_class": type(exc).__name__})

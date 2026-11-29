@@ -73,6 +73,28 @@ def test_approval_publishes_package_through_api(tmp_path, monkeypatch, controlle
         assert '"kind": "approval"' in client.get(run_url + "/events").text
 
 
+def test_routed_approval_resumes_same_attempt_and_records_context(tmp_path, controlled_validation):
+    store = RunStore(tmp_path)
+    run_id = store.create(RunRequest(task="records", engine="auto", scenario="repair_demo", require_approval=True))
+    assert work_once(store)
+    paused = store.get(run_id)["result"]
+    assert paused["route_pending"]["strategy"] == "adaptive"
+    assert not (tmp_path / run_id / "application.zip").exists()
+    assert store.resume(run_id, True)
+    assert work_once(store)
+    result = store.get(run_id)["result"]
+    assert result["completed"] and result["route_terminal_reason"] == "accepted"
+    assert result["route_attempts"][0]["batch_id"] == paused["batch_id"]
+    assert (tmp_path / run_id / "application.zip").is_file()
+    events = store.events(run_id, 0)
+    assert sum(event["kind"] == "route_decision" for event in events) == 1
+    context = [event["data"] for event in events if event["kind"] == "context_packed"]
+    assert {report["stage"] for report in context} == {"planning", "repair_read", "repair_patch"}
+    assert all(report["estimated_tokens"] <= report["limit"] for report in context)
+    assert any(item["source"] == "independent_acceptance_and_tests"
+               for report in context for item in report["items"] if item["disposition"] == "pinned")
+
+
 @pytest.mark.parametrize("dispatched", [False, True])
 def test_cancel_replaces_approval_wait_result(tmp_path, dispatched):
     store = RunStore(tmp_path)

@@ -17,6 +17,7 @@ class RunRequest(BaseModel):
     routing_policy: Literal["rules", "assisted"] = "rules"
     parallel_reviews: bool = False
     context_token_limit: int = Field(default=24000, ge=512, le=128000)
+    context_retrieval: Literal["auto", "structural", "fts5"] = "auto"
     mode: Mode = "fixture"
     spec: str | None = Field(default=None, min_length=1, max_length=48_000)
     source_commit: str | None = Field(default=None, pattern="^[0-9a-f]{40}$")

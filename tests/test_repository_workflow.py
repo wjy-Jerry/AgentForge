@@ -170,6 +170,39 @@ def test_out_of_plan_edits_are_rejected_before_atomic_same_step_retry(target, tm
     assert "return -100" not in (tmp_path / "run/draft.patch").read_text()
 
 
+def test_repository_agent_consumes_same_commit_experience(target, tmp_path):
+    from harness.experience import ExperienceStore, MemoryDraft, memory_namespace
+    from harness.experience_policy import CROSS_FILE, ExperienceSession
+
+    _, profile = target
+    namespace = memory_namespace("operator", "sample")
+    memory = ExperienceStore(tmp_path / "experience.sqlite")
+    memory.put(MemoryDraft(namespace=namespace, commit=profile.commit, source_run="prior-run",
+                           source_task="prior-task", kind="procedural", topic=CROSS_FILE,
+                           content="Previously accepted API work.", terms=("api", "cross-file"),
+                           evidence=("independent-acceptance",), applicability="Related API task",
+                           verification="verified", outcome="success"))
+    profile = profile.model_copy(update={"memory_namespace": namespace, "issue": "Cross-file public API change."})
+    session = ExperienceSession(memory, namespace, profile.commit, "target", "model-run")
+    records = []
+
+    class ObservingModel(ScriptedModel):
+        def generate_json(self, **kwargs):
+            if kwargs["schema"] is RepositoryPlan:
+                records.append(json.loads(kwargs["user"]))
+            return super().generate_json(**kwargs)
+
+    events = []
+    request = RepositoryRunRequest(task="target", engine="adaptive", memory_enabled=True)
+    result = run_repository(request, profile, tmp_path / "run", lambda kind, row: events.append((kind, row)),
+                            backend=ScriptedTests(), model=ObservingModel(), memory=session)
+    assert result["waiting_approval"]
+    assert any(key.startswith("memory_") for key in records[0])
+    assert any(item["source_run"] == "prior-run"
+               for kind, row in events if kind == "memory_retrieval" for item in row["candidates"])
+    assert memory.usage(namespace)
+
+
 def test_exact_patches_are_atomic_and_frozen_tests_are_uneditable(target):
     root, profile = target
     changes = {}

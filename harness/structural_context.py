@@ -40,14 +40,16 @@ def _definitions(body, prefix=""):
             yield from _definitions(node.body, symbol + ".")
 
 
-def _module(path: str) -> str:
+def _module(path: str, source_roots: tuple[str, ...] = ()) -> str:
     pure = PurePosixPath(path)
     parts = pure.parts[:-1] if pure.name == "__init__.py" else pure.with_suffix("").parts
+    if parts and parts[0] in source_roots:
+        parts = parts[1:]
     return ".".join(parts)
 
 
-def _dependencies(path: str, tree, modules: dict[str, str]) -> dict[str, dict[str, str]]:
-    module = _module(path)
+def _dependencies(path: str, tree, modules: dict[str, str], source_roots=()) -> dict[str, dict[str, str]]:
+    module = _module(path, source_roots)
     package = module if path.endswith("/__init__.py") else module.rpartition(".")[0]
     dependencies: dict[str, dict[str, str]] = {}
 
@@ -99,7 +101,7 @@ class Chunk:
 
 
 class StructuralIndex:
-    def __init__(self, files, *, source: str, commit_sha: str | None = None):
+    def __init__(self, files, *, source: str, commit_sha: str | None = None, source_roots: tuple[str, ...] = ()):
         self.provenance = {"source": source}
         self.chunks: list[Chunk] = []
         trees = {}
@@ -128,7 +130,11 @@ class StructuralIndex:
                 self.chunks.append(Chunk(path, start, end, symbol, excerpt, digest,
                                          _words(path + " " + symbol), _words(excerpt)))
         modules = {_module(path): path for path in trees}
-        self.dependencies = {path: _dependencies(path, tree, modules) for path, tree in trees.items()}
+        for path in trees:
+            module = _module(path, source_roots)
+            if module:
+                modules.setdefault(module, path)
+        self.dependencies = {path: _dependencies(path, tree, modules, source_roots) for path, tree in trees.items()}
         self.frequency = Counter(word for chunk in self.chunks for word in chunk.title | chunk.words)
         if commit_sha:
             self.provenance["commit_sha"] = commit_sha

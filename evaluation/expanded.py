@@ -110,19 +110,24 @@ def _controlled_outcome(case: Case, result: dict, events: list[dict]):
 
 
 def _run_attempt(case: Case, engine: str, mode: str, output: Path, folder: Path, anchor: date,
-                 events: list[dict]) -> dict:
+                 events: list[dict], *, budget: dict | None = None, event_sink=None) -> dict:
     started = time.monotonic()
     request = RunRequest(task=case.domain, mode=mode, engine="hardening" if engine == "original" else engine,
-                         **BUDGET)
+                         **(BUDGET if budget is None else budget))
     deadline = started + request.wall_time_seconds
     spec = case.specification()
-    if case.cohort == "generation" and ENGINES[engine]:
+    if case.cohort == "generation" and ENGINES.get(engine):
         result = historical(engine, output / "sources" / engine, request, folder, specification=spec,
                             deadline=deadline)
         events.extend(result.pop("events"))
+        if event_sink:
+            for event in events:
+                event_sink(event["kind"], event["data"])
     else:
         def emit(kind, data):
             events.append({"kind": kind, "data": data})
+            if event_sink:
+                event_sink(kind, data)
 
         model = ControlledAdapter(case.fault, emit) if case.fault else None
         result = execute(request, folder, emit, specification=spec, model=model,
@@ -136,7 +141,11 @@ def _run_attempt(case: Case, engine: str, mode: str, output: Path, folder: Path,
         acceptance = Acceptance(expected=len(case.checks), exit_code=124)
     else:
         try:
-            output_root = (folder / "output" / result["batch_id"]).resolve()
+            attempt_dir = folder
+            if engine == "auto":
+                last = result["route_attempts"][-1]
+                attempt_dir = folder / "routes" / str(last["attempt"])
+            output_root = (attempt_dir / "output" / result["batch_id"]).resolve()
             if not output_root.is_relative_to(folder.resolve()):
                 raise ValueError("Unexpected engine output path")
             sandbox = DockerExecutor() if mode == "model" else FixtureExecutor()

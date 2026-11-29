@@ -43,6 +43,10 @@ def _stamp(cell: dict) -> str:
     return hashlib.sha256(_encode(cell).encode()).hexdigest()
 
 
+def _study(cell: dict):
+    return cell.get("study") or cell.get("group")
+
+
 class ExperimentStore:
     """Source of truth for run attempts, immutable study parameters, and raw events."""
 
@@ -230,7 +234,8 @@ class ExperimentStore:
             usage = _usage(result)
             writer.writerow({
                 **{key: row.get(key) for key in columns if key in row},
-                **{key: cell.get(key) for key in ("mode", "study", "split", "task_id", "arm", "repeat")},
+                **{key: cell.get(key) for key in ("mode", "split", "task_id", "arm", "repeat")},
+                "study": _study(cell),
                 "reason": result.get("reason") or result.get("failure_reason"), "elapsed_ms": _latency(result),
                 "model_calls": usage.get("calls"), "input_tokens": usage.get("input_tokens"),
                 "output_tokens": usage.get("output_tokens"),
@@ -245,7 +250,18 @@ class ExperimentStore:
 
 
 def _metric(result, key):
-    return result.get("metrics", {}).get(key, result.get(key))
+    metrics = result.get("metrics") or {}
+    if key in metrics:
+        return metrics[key]
+    if key in result:
+        return result[key]
+    if key in ("independent_passed", "independent_expected"):
+        acceptance = result.get("acceptance") or {}
+        if acceptance.get("exit_code") == 0:
+            return acceptance.get(key.removeprefix("independent_"))
+    if key == "repair_iterations":
+        return result.get("repair_attempts", result.get("repairs"))
+    return None
 
 
 def _usage(result):
@@ -332,6 +348,8 @@ def _outcome(rows):
         "model_calls": _distribution([_usage(item).get("calls") for item in results]),
         "tool_calls": _distribution([_metric(item, "tool_calls") for item in results]),
         "repair_iterations": _distribution([_metric(item, "repair_iterations") for item in results]),
+        "context_units": _distribution([_metric(item, "context_units") for item in results]),
+        "context_items_dropped": _distribution([_metric(item, "context_items_dropped") for item in results]),
         "tokens_per_successful_task": total_tokens["sum_observed"] / len(success)
         if success and not total_tokens["missing"] else None,
         "estimated_cost_usd": charge,
@@ -349,10 +367,10 @@ def summarize_experiment(rows: list[dict]):
     pairs = defaultdict(list)
     for row in rows:
         cell = row["cell"]
-        key = tuple(cell.get(part) for part in ("mode", "study", "split", "arm"))
+        key = (cell.get("mode"), _study(cell), cell.get("split"), cell.get("arm"))
         groups[key].append(row)
         if row["attempt"] == 1 and row["status"] in SCORED_STATUSES:
-            pair = tuple(cell.get(part) for part in ("mode", "study", "split", "task_id", "repeat"))
+            pair = (cell.get("mode"), _study(cell), cell.get("split"), cell.get("task_id"), cell.get("repeat"))
             pairs[pair].append(row)
     keys = ("mode", "study", "split", "arm")
     return {

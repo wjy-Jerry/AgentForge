@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -93,6 +94,14 @@ def test_routed_approval_resumes_same_attempt_and_records_context(tmp_path, cont
     assert all(report["estimated_tokens"] <= report["limit"] for report in context)
     assert any(item["source"] == "independent_acceptance_and_tests"
                for report in context for item in report["items"] if item["disposition"] == "pinned")
+
+
+def test_routed_repair_can_publish_from_a_relative_workspace(tmp_path, monkeypatch, controlled_validation):
+    monkeypatch.chdir(tmp_path)
+    result = runtime.execute(RunRequest(task="records", engine="auto", scenario="repair_demo"),
+                             Path("experiments/relative-workspace"), lambda *_: None)
+    assert result["completed"]
+    assert Path("experiments/relative-workspace/application.zip").is_file()
 
 
 @pytest.mark.parametrize("dispatched", [False, True])

@@ -132,6 +132,7 @@ def execute(
     started = time.perf_counter()
     if remaining_seconds is not None and remaining_seconds <= 0:
         raise TimeoutError("Run time budget exhausted before execution.")
+    workspace = workspace.resolve()
     deadline = started + (request.wall_time_seconds if remaining_seconds is None else remaining_seconds)
     notify = emit
 

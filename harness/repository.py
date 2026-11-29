@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 from harness.structural_context import MAX_SOURCE_BYTES, StructuralIndex
 
 MAX_FILES = 800
-MAX_FILE_BYTES = 192_000
+MAX_FILE_BYTES = 256_000
 _CONFIG = frozenset({
     "pyproject.toml", "pytest.ini", "setup.cfg", "setup.py", "tox.ini", "requirements.txt",
     "requirements-dev.txt", ".coveragerc", ".flake8",

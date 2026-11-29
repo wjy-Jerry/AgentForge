@@ -48,8 +48,15 @@ def main():
     parser.add_argument("--docker", action="store_true", help="Use Docker for offline fixtures as well.")
     args = parser.parse_args()
     store = RunStore(args.root)
+    from harness.repository_cli import work_repository_once
+    from harness.repository_profiles import RepositoryRunStore, load_profiles
+
+    profiles = load_profiles()
+    repository = RepositoryRunStore(args.root / "repository") if profiles else None
     while True:
         worked = work_once(store, args.docker)
+        if repository is not None and (not worked or not args.once):
+            worked = work_repository_once(repository, profiles) or worked
         if args.once:
             return
         if not worked:

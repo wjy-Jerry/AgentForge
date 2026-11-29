@@ -1,0 +1,78 @@
+"""Operator-owned filesystem profiles for repository tasks."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from harness.persistence import RunStore
+
+ProfileId = str
+
+
+class RepositoryRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    task: ProfileId = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
+    issue: str | None = Field(default=None, min_length=1, max_length=5000)
+    engine: Literal["auto", "hardening", "fixed", "adaptive", "parallel"] = "auto"
+    routing_policy: Literal["rules", "assisted"] = "rules"
+    require_approval: bool = True
+    profile_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class Profile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    source: Path
+    commit: str = Field(pattern=r"^[0-9a-f]{40}$")
+    issue: str = Field(min_length=1, max_length=5000)
+    hidden: Path
+    write_roots: tuple[str, ...] = Field(min_length=1, max_length=12)
+    test_selector: str | None = Field(default=None, max_length=240)
+    require_approval: bool = True
+    require_baseline_rejection: bool = True
+    allow_create: bool = False
+    allow_delete: bool = False
+    allow_model: bool = False
+    wall_time_seconds: int = Field(default=180, ge=10, le=900)
+    test_timeout: int = Field(default=45, ge=3, le=180)
+    model_call_limit: int = Field(default=8, ge=2, le=22)
+    model_token_limit: int = Field(default=30000, ge=512, le=100000)
+    context_token_limit: int = Field(default=11000, ge=512, le=48000)
+    repair_limit: int = Field(default=2, ge=0, le=4)
+    tool_call_limit: int = Field(default=24, ge=4, le=80)
+
+    def revision(self) -> str:
+        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+
+
+class RepositoryRunStore(RunStore):
+    request_type = RepositoryRunRequest
+
+
+def load_profiles(path: Path | None = None) -> dict[str, Profile]:
+    if path is None:
+        configured = os.environ.get("HARNESS_REPOSITORY_PROFILES")
+        if not configured:
+            return {}
+        path = Path(configured)
+    path = path.resolve(strict=True)
+    with path.open("rb") as stream:
+        data = stream.read(128_001)
+    if len(data) > 128_000:
+        raise ValueError("Repository profiles file exceeds the size limit.")
+    rows = json.loads(data)
+    if not isinstance(rows, dict) or len(rows) > 40:
+        raise ValueError("Expected at most 40 operator profiles.")
+    profiles = {}
+    for key, row in rows.items():
+        RepositoryRunRequest(task=key)
+        profile = Profile.model_validate(row)
+        profiles[key] = profile.model_copy(update={
+            "source": (path.parent / profile.source).resolve(),
+            "hidden": (path.parent / profile.hidden).resolve(),
+        })
+    return profiles

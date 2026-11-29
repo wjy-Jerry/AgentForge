@@ -14,6 +14,8 @@ _CANCELLED_RESULT = {"completed": False, "reason": "cancelled"}
 
 
 class RunStore:
+    request_type = RunRequest
+
     def __init__(self, root: Path):
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
@@ -70,7 +72,7 @@ class RunStore:
             if key is not None:
                 row = db.execute("SELECT id, request FROM runs WHERE idempotency = ?", (key,)).fetchone()
                 if row:
-                    if RunRequest.model_validate_json(row["request"]) != request:
+                    if self.request_type.model_validate_json(row["request"]) != request:
                         raise ValueError("Idempotency key already belongs to another payload.")
                     return row["id"]
             run_id = uuid4().hex
@@ -116,7 +118,7 @@ class RunStore:
                 kind = "recovered" if previous["status"] == "running" else "running"
                 self._event(db, run_id, kind, {})
                 active = row["active_seconds"] + max(0, now - row["active_since"])
-                return RunRequest.model_validate_json(row["request"]), active, (
+                return self.request_type.model_validate_json(row["request"]), active, (
                     bool(row["approval"]) if row["approval"] is not None else None
                 )
         return None

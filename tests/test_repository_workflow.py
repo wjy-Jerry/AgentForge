@@ -1,0 +1,146 @@
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from harness.repository_patch import ChangeSet, amend, git_patch, workspace_version
+from harness.repository_profiles import Profile, RepositoryRunRequest
+from harness.repository_sandbox import RepositoryTestResult
+from harness.repository_workflow import RepositoryPlan, run_repository
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-c", "core.longpaths=true", "-C", str(root), *args],
+                                   stderr=subprocess.PIPE, text=True).strip()
+
+
+@pytest.fixture
+def target(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    git(source, "init", "-q")
+    (source / "pkg").mkdir()
+    (source / "pkg" / "helpers.py").write_bytes(b"def value():\n    return 1\n")
+    (source / "pkg" / "api.py").write_bytes(b"from .helpers import value\n\ndef total():\n    return value()\n")
+    (source / "test_public.py").write_bytes(b"def test_original():\n    assert True\n")
+    git(source, "add", ".")
+    git(source, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
+    hidden = tmp_path / "private.py"
+    hidden.write_text("INDEPENDENT_SENTINEL", encoding="utf-8")
+    profile = Profile(source=source, hidden=hidden, commit=git(source, "rev-parse", "HEAD"),
+                      issue="Make total return 4 using two cross-file changes.", write_roots=("pkg",))
+    return source, profile
+
+
+class ScriptedModel:
+    def __init__(self):
+        self.plans = 0
+        self.feedback = []
+
+    def generate_json(self, **kwargs):
+        raw = kwargs["user"]
+        assert "INDEPENDENT_SENTINEL" not in raw
+        context = json.loads(raw)
+        if kwargs["schema"] is RepositoryPlan:
+            self.plans += 1
+            self.feedback.append(context.get("prior_attempts"))
+            return {"acceptance": ["total returns 4"],
+                    "reads": [{"name": "read", "argument": "pkg/helpers.py"}],
+                    "steps": [
+                        {"id": "helper", "goal": "Change helper", "after": [], "paths": ["pkg/helpers.py"]},
+                        {"id": "api", "goal": "Compose API", "after": ["helper"], "paths": ["pkg/api.py"]},
+                    ]}
+        assert kwargs["schema"] is ChangeSet
+        if context["step"]["id"] == "helper":
+            path, old, new = "pkg/helpers.py", "return 1", "return 3" if self.plans == 1 else "return 2"
+            if self.plans > 1 and "return 3" in json.dumps(context.get("path_0")):
+                old = "return 3"
+        else:
+            path, old, new = "pkg/api.py", "return value()", "return 2 * value()"
+            if self.plans > 1 and new in json.dumps(context.get("path_0")):
+                old, new = new, "return value() * 2"
+        return {"workspace_version": context["workspace_version"],
+                "edits": [{"operation": "replace", "path": path, "old": old, "new": new}]}
+
+
+class ScriptedTests:
+    def probe(self):
+        return "scripted-backend"
+
+    def test(self, candidate, *, selector, hidden, timeout):
+        assert timeout > 0
+        helper = (candidate / "pkg/helpers.py").read_text()
+        api = (candidate / "pkg/api.py").read_text()
+        success = "return 2" in helper and "* 2" in api
+        if hidden:
+            return RepositoryTestResult(0 if success else 1, {
+                "tests": 1, "failures": int(not success), "errors": 0, "skipped": 0,
+            })
+        failures = ("public::known_existing",)
+        if "return 3" in helper:
+            failures += ("public::new_regression",)
+        return RepositoryTestResult(1, {"tests": 2, "failures": len(failures), "errors": 0, "skipped": 0},
+                                    failures)
+
+
+def test_cross_file_repair_preserves_existing_failure_and_approval(target, tmp_path):
+    source, profile = target
+    request = RepositoryRunRequest(task="two-file", engine="parallel")
+    events = []
+    model = ScriptedModel()
+    folder = tmp_path / "run"
+    emit = lambda kind, event: events.append((kind, event))
+    paused = run_repository(request, profile, folder, emit, model=model, backend=ScriptedTests())
+    assert paused["waiting_approval"] and paused["repairs"] == 1
+    assert paused["verification"]["preexisting_failures"] == ["public::known_existing"]
+    assert paused["verification"]["new_failures"] == []
+    assert "new_regression" in json.dumps(model.feedback[1])
+    assert not (folder / "change.patch").exists()
+    assert any(data["parallel"] for kind, data in events if kind == "repository_review")
+    accepted = run_repository(request, profile, folder, emit, approval=True)
+    assert accepted["completed"] and accepted["artifact"] == "change.patch"
+    patch = folder / accepted["artifact"]
+    git(source, "apply", "--check", str(patch))
+    assert "a/pkg/api.py" in patch.read_text() and "a/pkg/helpers.py" in patch.read_text()
+    assert git(source, "status", "--porcelain") == ""
+
+
+def test_auto_failure_escalation_and_rejection(target, tmp_path):
+    _, profile = target
+    request = RepositoryRunRequest(task="simple", issue="Make total return 4.", require_approval=True)
+    folder = tmp_path / "run"
+
+    class AlternateModel(ScriptedModel):
+        def generate_json(self, **kwargs):
+            data = super().generate_json(**kwargs)
+            if self.plans > 1 and kwargs["schema"] is ChangeSet and data["edits"][0]["path"] == "pkg/api.py":
+                data["edits"][0]["new"] = "return value() * 2"
+            return data
+
+    paused = run_repository(request, profile, folder, lambda *_: None, model=AlternateModel(), backend=ScriptedTests())
+    assert paused["waiting_approval"]
+    assert [item["strategy"] for item in paused["routes"]] == ["hardening", "adaptive"]
+    assert paused["routes"][1]["reason"] == "test_regression"
+    denied = run_repository(request, profile, folder, lambda *_: None, approval=False)
+    assert denied["reason"] == "approval_rejected" and not (folder / "change.patch").exists()
+
+
+def test_exact_patches_are_atomic_and_frozen_tests_are_uneditable(target):
+    root, profile = target
+    changes = {}
+    version = workspace_version(profile.commit, changes)
+    Patch = lambda *edits: ChangeSet(workspace_version=version, edits=list(edits))
+    first = {"path": "pkg/helpers.py", "operation": "replace", "old": "return 1", "new": "return 2"}
+    with pytest.raises(ValueError):
+        amend(root, profile.commit, changes, Patch(first, {**first, "path": "pkg/test_x.py"}), profile)
+    assert changes == {} and not git_patch(root, changes)
+    create = {"path": "pkg/new.py", "operation": "create", "old": "", "new": "answer = 2"}
+    with pytest.raises(ValueError):
+        amend(root, profile.commit, changes, Patch(create), profile)
+    enabled = profile.model_copy(update={"allow_create": True, "allow_delete": True})
+    delete = {"path": "pkg/helpers.py", "operation": "delete", "old": "def value():\n    return 1\n", "new": ""}
+    changes = amend(root, profile.commit, changes, Patch(create, delete), enabled)
+    assert git_patch(root, changes).count("No newline at end of file") == 1
+    with pytest.raises(ValueError, match="stale"):
+        amend(root, profile.commit, changes, Patch(first), enabled)

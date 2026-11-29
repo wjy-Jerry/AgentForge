@@ -42,7 +42,7 @@ Worker 执行期间持有每个工作区独立的 SQLite 写锁。进程终止�
 代码知识库仅索引固定 Git 提交中的选定文本文件，按 AST 符号与行段建立 FTS5 索引。结果有提交、路径、行号和 SHA-256。自适应请求传入 `source_commit` 后，计划器会收到该版本的引用和已验证记忆，生成候选仍单独检索当前工作区。项目记忆只在独立验收通过后更新，不跨提交读取。
 
 ```bash
-python -m harness.knowledge "_execute_node_once" --ref main
+python -m harness.knowledge "_execute_node_once" --ref b07b9350319807d3ad0f45df2e7305e4775620f1
 python -m pytest -q
 cd web
 npm run build
@@ -51,3 +51,20 @@ npm run test:e2e
 ```
 
 可以把 `HARNESS_BENCHMARK` 指向已有评测目录，控制台会读该目录里的 manifest 与 summary。真实模型入口是 `POST /api/v1/runs`，请求体可使用 `{"engine":"adaptive","task":"records","mode":"model"}`；模型评测仍由 Benchmark CLI 执行。该 FastAPI/React 控制面以本机单租户为部署目标，应绑定回环地址。已提供 Docker 执行器与 Linux CI 集成测试；多租户授权、跨主机 PostgreSQL 调度及语义向量检索留给部署扩展。
+
+## 2026 年 11 月 29 日离线评测
+
+代码提交 `ae0804cf480e64c14a7ed01a8f99f9b18ee62b18`，Windows 与 Python 3.13.1。标准矩阵固定两个公开规格，每项重复三次，种子为 7。
+
+| 引擎 | 完成任务 | 独立测试通过 | 中位时间 | P95 |
+| --- | ---: | ---: | ---: | ---: |
+| 原始线性流程 | 0/6 | 0/15 | 5.679 s | 6.674 s |
+| 固定提交加固基线 | 6/6 | 15/15 | 5.905 s | 6.274 s |
+| 固定 LangGraph | 6/6 | 15/15 | 5.712 s | 5.975 s |
+| 自适应 Agent | 6/6 | 15/15 | 5.778 s | 5.890 s |
+
+当前线性、固定图及自适应图在额外的脚本化缺陷矩阵中均恢复 3/3。三条路径的中位耗时分别为 13.647、13.388、15.791 秒，自适应路径执行额外的候选检查。真实模型未执行，离线 usage 字段为空。P95 是小样本观测值，耗时包含不同的执行路径和历史解释器启动开销。
+
+Edge 浏览器 E2E 实测通过，覆盖创建任务、查看修复、审批、下载 ZIP。代码库检索从原始提交索引 25 个文件，定位到 `app/orchestrator/engine.py` 中的 `_execute_node_once`。平台定义的公共验收目前通过 TestClient 加载同一验证子进程中的应用。对敌对代码的密封评测需要独立 grader 和进程隔离。
+
+最终平台回归 **65 通过，2 跳过**，运行 158.19 秒。两个跳过分别为本机无执行条件的 Docker 集成和 Windows 符号链接权限用例。React 生产构建通过，Edge Playwright 端到端 **1 通过**。另以原始 commit 作为知识源执行记录任务，运行事件包含代码检索，独立验收通过后数据库成功写入该 commit 的项目记忆。

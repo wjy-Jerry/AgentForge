@@ -17,18 +17,39 @@ def work_repository_once(store: RepositoryRunStore, profiles):
                 continue
             request, active, approval = claim
             start = time.perf_counter()
+            memory = None
             try:
                 profile = profiles[request.task]
+                if request.memory_enabled:
+                    from harness.experience import ExperienceStore
+                    from harness.experience_policy import ExperienceSession
+
+                    if not profile.memory_namespace:
+                        raise ValueError("Memory is not configured for this repository profile.")
+                    memory = ExperienceSession(ExperienceStore(store.root.parent / "experience.sqlite3"),
+                                               profile.memory_namespace, profile.commit, request.task,
+                                               run_id, profile.memory_context_limit)
                 history = store.model_calls(run_id)
                 result = run_repository(
                     request, profile, store.root / run_id, lambda kind, event: store.emit(run_id, kind, event),
                     remaining_seconds=profile.wall_time_seconds - active - (time.perf_counter() - start),
                     cancelled=lambda: store.cancel_requested(run_id), approval=approval, model_history=history,
+                    memory=memory,
                 )
             except Exception as error:
                 store.emit(run_id, "repository_task_error", {"error_class": type(error).__name__})
                 result = {"completed": False, "reason": type(error).__name__}
             store.finish(run_id, result)
+            if memory and store.get(run_id)["status"] in {"succeeded", "failed"}:
+                from harness.experience_policy import consolidate
+
+                try:
+                    records = consolidate(memory.store, memory.namespace, memory.commit, request.task,
+                                          run_id, result, store.events(run_id, 0))
+                    store.emit(run_id, "memory_consolidated", {"records": [record.id for record in records],
+                                                              "model_calls": 0})
+                except (ValueError, OSError, RuntimeError) as exc:
+                    store.emit(run_id, "memory_consolidation_error", {"error_class": type(exc).__name__})
             return True
     return False
 
@@ -42,6 +63,7 @@ def main():
     start.add_argument("profile")
     start.add_argument("--engine", choices=("auto", "hardening", "fixed", "adaptive", "parallel"), default="auto")
     start.add_argument("--routing-policy", choices=("rules", "assisted"), default="rules")
+    start.add_argument("--memory", action="store_true")
     resume = sub.add_parser("approve")
     resume.add_argument("run_id")
     resume.add_argument("--reject", action="store_true")
@@ -57,6 +79,7 @@ def main():
         run_id = store.create(RepositoryRunRequest(task=args.profile, engine=args.engine,
                                                     routing_policy=args.routing_policy,
                                                     require_approval=profile.require_approval,
+                                                    memory_enabled=args.memory,
                                                     profile_revision=profile.revision()))
     else:
         run_id = args.run_id

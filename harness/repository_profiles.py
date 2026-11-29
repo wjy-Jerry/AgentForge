@@ -21,6 +21,7 @@ class RepositoryRunRequest(BaseModel):
     engine: Literal["auto", "hardening", "fixed", "adaptive", "parallel"] = "auto"
     routing_policy: Literal["rules", "assisted"] = "rules"
     require_approval: bool = True
+    memory_enabled: bool = False
     profile_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
@@ -45,11 +46,15 @@ class Profile(BaseModel):
     context_order: Literal["priority", "fifo"] = "priority"
     retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
     review_mode: Literal["strategy", "serial", "parallel", "inline"] = "strategy"
+    memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
+    memory_context_limit: int = Field(default=1200, ge=128, le=4000)
     repair_limit: int = Field(default=2, ge=0, le=4)
     tool_call_limit: int = Field(default=24, ge=4, le=80)
 
     def revision(self) -> str:
-        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+        exclude = {"memory_namespace", "memory_context_limit"} if (
+            self.memory_namespace is None and self.memory_context_limit == 1200) else None
+        return hashlib.sha256(self.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 
 class RepositoryRunStore(RunStore):

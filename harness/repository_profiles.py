@@ -44,6 +44,7 @@ class Profile(BaseModel):
     model_token_limit: int = Field(default=30000, ge=512, le=100000)
     context_token_limit: int = Field(default=11000, ge=512, le=48000)
     context_order: Literal["priority", "fifo"] = "priority"
+    context_mode: Literal["focused", "legacy"] = "focused"
     retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
     review_mode: Literal["strategy", "serial", "parallel", "inline"] = "strategy"
     memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
@@ -52,8 +53,11 @@ class Profile(BaseModel):
     tool_call_limit: int = Field(default=24, ge=4, le=80)
 
     def revision(self) -> str:
-        exclude = {"memory_namespace", "memory_context_limit"} if (
-            self.memory_namespace is None and self.memory_context_limit == 1200) else None
+        exclude = set()
+        if self.memory_namespace is None and self.memory_context_limit == 1200:
+            exclude.update(("memory_namespace", "memory_context_limit"))
+        if self.context_mode == "focused":
+            exclude.add("context_mode")
         return hashlib.sha256(self.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 

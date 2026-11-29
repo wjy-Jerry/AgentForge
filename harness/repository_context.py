@@ -1,0 +1,41 @@
+"""Bounded source selection for the focused repository workflow."""
+from __future__ import annotations
+
+import re
+
+from harness.experience_policy import BOUNDARY_CHECK, CROSS_FILE
+
+FOCUSED_CONTEXT_LIMIT = 6500
+
+
+def compact_map(overview, hits):
+    paths = {row["path"] for row in hits if "path" in row}
+    related = [module for module in overview["modules"] if module["path"] in paths]
+    dependencies = {target for module in related for target in module["imports"]}
+    return {
+        "commit_sha": overview["commit_sha"], "files": overview["files"],
+        "top_level": dict(list(overview["top_level"].items())[:12]),
+        "tests": overview["tests"][:8], "configs": overview["configs"][:8],
+        "modules": [*related, *(module for module in overview["modules"]
+                                 if module["path"] in dependencies - paths)][:7],
+        "test_entrypoint": overview["test_entrypoint"],
+    }
+
+
+def compact_observation(value, text_limit=1700):
+    if not isinstance(value, dict) or not isinstance(value.get("text"), str):
+        return value
+    text = value["text"]
+    prefix = text[:text_limit]
+    if len(text) > text_limit:
+        prefix = prefix.rsplit("\n", 1)[0] if "\n" in prefix else prefix
+    return {**value, "text": prefix, "truncated": value.get("truncated", False) or len(prefix) < len(text)}
+
+
+def relevant_memory(records, issue, purpose):
+    if purpose != "repository_plan":
+        return []
+    api = re.search(r"\b(?:cross-file|cross-module|re-export|public API)\b|跨文件|跨模块", issue, re.I)
+    boundary = re.search(r"\b(?:eagerly|nonpositive|boundary|negative size)\b|边界|非正数", issue, re.I)
+    return [record for record in records if record.kind == "procedural" and record.verification == "verified"
+            and ((api and record.topic == CROSS_FILE) or (boundary and record.topic == BOUNDARY_CHECK))][:1]

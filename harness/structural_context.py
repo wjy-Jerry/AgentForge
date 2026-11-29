@@ -142,7 +142,7 @@ class StructuralIndex:
             self.provenance["workspace_version"] = index_digest.hexdigest()
         self.provenance["index_truncated"] = self.truncated
 
-    def search(self, query: str, limit: int = 6, *, include_dependencies=True, unique_files=False):
+    def search(self, query: str, limit: int = 6, *, include_dependencies=True, unique_files=False, path=None):
         words = _words(query[:8_000])
         if not words or limit < 1:
             return []
@@ -155,7 +155,7 @@ class StructuralIndex:
                 weights[word] * (4 if word in chunk.title else 1) for word in words & (chunk.title | chunk.words)
             )
 
-        ranked = sorted(((rank(chunk), chunk) for chunk in self.chunks),
+        ranked = sorted(((rank(chunk), chunk) for chunk in self.chunks if path is None or chunk.path == path),
                         key=lambda item: (-item[0], not item[1].symbol, item[1].path, item[1].start, item[1].symbol))
         results = []
         selected = set()

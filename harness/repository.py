@@ -213,6 +213,18 @@ class Repository:
         return {"path": relative_path, "commit_sha": self.commit, "imports": sorted(imports)[:30],
                 "imported_by": sorted(related)[:30], "truncated": len(imports) > 30 or len(related) > 30}
 
+    def locate(self, relative_path: str, query: str) -> dict:
+        """Keep complete small files and find a stable AST anchor in larger Python files."""
+        header = self.read(relative_path, limit=72)
+        if header["total_lines"] <= 72:
+            return header
+        rows = self._index.search(query, limit=1, include_dependencies=False, path=relative_path)
+        if not rows:
+            return header
+        hit = rows[0]
+        evidence = self.read(relative_path, start=max(1, hit["start"] - 3), limit=46)
+        return {**evidence, "symbol": hit["symbol"]}
+
     def overview(self) -> dict:
         top_level = Counter(path.split("/")[0] if "/" in path else "." for path in self.files)
         tests = [path for path in self.files if _is_test(path)]

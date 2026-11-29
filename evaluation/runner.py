@@ -49,6 +49,7 @@ def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *,
             raise TimeoutError("Historical run exhausted its time budget.")
         return remaining
 
+    folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "spec.md"
     spec.write_bytes(spec_for(request) if specification is None else specification)
     command = [sys.executable, str(Path(__file__).with_name("legacy_driver.py")),

@@ -36,9 +36,9 @@ def archive_baseline(sha: str, destination: Path):
         archive.extractall(destination)
 
 
-def historical(engine: str, archive: Path, request: RunRequest, folder: Path):
+def historical(engine: str, archive: Path, request: RunRequest, folder: Path, *, specification: bytes | None = None):
     spec = folder / "spec.md"
-    spec.write_bytes(spec_for(request))
+    spec.write_bytes(spec_for(request) if specification is None else specification)
     command = [sys.executable, str(Path(__file__).with_name("legacy_driver.py")),
                str(archive), str(folder), str(spec)]
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
@@ -60,7 +60,14 @@ def historical(engine: str, archive: Path, request: RunRequest, folder: Path):
         raise RuntimeError(f"Historical driver failed with exit code {process.returncode}.")
     result = _parse(process.stdout)
     output = folder / "output" / result["batch_id"]
-    runner = DockerExecutor() if request.mode == "model" else FixtureExecutor()
+    executor = DockerExecutor() if request.mode == "model" else FixtureExecutor()
+
+    def runner(args, cwd, timeout):
+        remaining = request.wall_time_seconds - (time.perf_counter() - started)
+        if remaining <= 0:
+            raise TimeoutError("Historical run exhausted its time budget.")
+        return executor(args, cwd, min(timeout, math.ceil(remaining)))
+
     acceptance = (evaluate(request.task, output, runner) if (output / "src" / "api.py").is_file()
                   else Acceptance(expected=len(RECORDS if request.task == "records" else VEHICLES), exit_code=2))
     return result | {

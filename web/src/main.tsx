@@ -15,15 +15,21 @@ type Run = {
     completed: boolean; error?: string; artifact?: string; elapsed_ms?: number;
     pipeline_status?: string; repair_attempts?: number;
     acceptance?: { passed: number; expected: number; failures: { check: string; detail: string }[] };
+    model_usage?: null | {
+      calls: number; input_tokens: number | null; output_tokens: number | null; estimated_cost_usd?: string | null;
+    };
   };
 };
 type RunEvent = { seq: number; kind: string; time: number; data: Record<string, unknown> };
-type Benchmark = {
-  manifest: { mode: string; repeats: number };
-  summary: Record<string, {
+type BenchMetrics = {
     attempts: number; completed: number; external_tests_passed: number; external_tests_expected: number;
     median_ms: number; p95_ms: number; input_tokens: number | null; output_tokens: number | null;
-  }>;
+    estimated_cost_usd?: string | null;
+};
+type EngineMeasurements = Record<string, BenchMetrics>;
+type Benchmark = {
+  manifest: { mode: string; repeats: number };
+  summary: EngineMeasurements | Record<string, { all: EngineMeasurements }>;
 };
 
 const engines = { hardening: "自研 Orchestrator", fixed: "固定 LangGraph", adaptive: "自适应 Agent" };
@@ -37,7 +43,20 @@ const eventLabels: Record<string, string> = {
   approval: "审批已提交", paused: "候选等待审批", recovered: "运行已接管",
   cancel_requested: "取消已请求", cancelled: "已取消", project_context: "仓库检索", plan_revised: "计划已修订",
   model_call_started: "模型请求发出",
+  execution_started: "执行器启动", execution_finished: "执行器结束", sandbox_ready: "沙箱就绪",
+  tool_started: "工具已调度", tool_failed: "工具执行失败", tool_denied: "工具调用被拒绝",
+  subagent_wave_started: "并行审阅开始", subagent_wave_finished: "并行审阅结束",
 };
+
+function benchmarkRows(summary: Benchmark["summary"]) {
+  return Object.entries(summary).flatMap(([name, value]) =>
+    "all" in value
+      ? Object.entries(value.all).map(([engine, metrics]) => ({
+          id: `${name}/${engine}`, cohort: name === "controlled" ? "脚本化修复" : "规格生成", engine, metrics,
+        }))
+      : [{ id: name, cohort: "标准评测", engine: name, metrics: value }],
+  );
+}
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -173,6 +192,10 @@ function App() {
               <div><span className="muted">修复次数</span><strong>{active.result?.repair_attempts ?? "—"}</strong></div>
             </div>
             {active.result?.error && <p className="error">{active.result.error}</p>}
+            {active.result?.model_usage && <p className="muted">
+              模型请求 {active.result.model_usage.calls} · 输入 / 输出 Token {active.result.model_usage.input_tokens ?? "—"} / {active.result.model_usage.output_tokens ?? "—"}
+              {active.result.model_usage.estimated_cost_usd != null && ` · 估算成本 $${active.result.model_usage.estimated_cost_usd}`}
+            </p>}
             {active.result?.artifact && <a className="download" href={`${API}/${active.id}/artifact`}>下载验收通过的 ZIP</a>}
             {["queued", "running", "paused"].includes(active.status) && <div className="actions">
               {active.status === "paused" && <>
@@ -200,12 +223,14 @@ function App() {
         <h2>引擎评测</h2>
         <p className="muted">{benchmark.manifest.mode === "fixture" ? "离线 fixture" : "真实模型"} · 每任务重复 {benchmark.manifest.repeats} 次</p>
         <div className="table-scroll"><table>
-          <thead><tr><th>引擎</th><th>任务</th><th>独立验收</th><th>中位时间</th><th>P95</th><th>输入 / 输出 Token</th></tr></thead>
-          <tbody>{Object.entries(benchmark.summary).map(([name, result]) => <tr key={name}>
-            <th scope="row">{name === "original" ? "原始线性流程" : engines[name as Engine] ?? name}</th>
+          <thead><tr><th>组别</th><th>引擎</th><th>任务</th><th>独立验收</th><th>中位时间</th><th>P95</th><th>输入 / 输出 Token</th><th>估算成本</th></tr></thead>
+          <tbody>{benchmarkRows(benchmark.summary).map(({ id, cohort, engine, metrics: result }) => <tr key={id}>
+            <td>{cohort}</td>
+            <th scope="row">{engine === "original" ? "原始线性流程" : engines[engine as Engine] ?? engine}</th>
             <td>{result.completed} / {result.attempts}</td><td>{result.external_tests_passed} / {result.external_tests_expected}</td>
             <td>{(result.median_ms / 1000).toFixed(2)} 秒</td><td>{(result.p95_ms / 1000).toFixed(2)} 秒</td>
             <td>{result.input_tokens ?? "—"} / {result.output_tokens ?? "—"}</td>
+            <td>{result.estimated_cost_usd == null ? "—" : `$${result.estimated_cost_usd}`}</td>
           </tr>)}</tbody>
         </table></div>
       </section>}

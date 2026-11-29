@@ -6,6 +6,15 @@
 
 ## Agent Harness 升级
 
+`feat/harness-engineering` 从稳定版 `20afc60` 延伸，包含并行依赖审阅、受限修复工具、模型预算与追踪、MCP 项目资料和 20 个任务的扩展评测。单机演示沿用下方启动步骤。先运行 `python -m harness.doctor` 检查 SQLite、模型配置和 Docker 镜像。设置 `HARNESS_BENCHMARK` 指向评测输出目录，可在控制台分别查看规格生成和受控修复。
+
+```bash
+python -m evaluation.expanded --output runtime/engineering-fixture --repeats 1
+python -m harness.retrieval_eval --output runtime/retrieval-comparison.json
+```
+
+[工程审计与部署](docs/engineering-audit.md) · [扩展 Benchmark](docs/benchmark-expanded.md) · [MCP 与代码检索实验](docs/retrieval-and-mcp.md)
+
 `feat/agent-harness` 增加自研编排器、固定 LangGraph 和自适应 LangGraph 三个运行入口。React 控制台可启动离线任务，查看计划、工具、修复和独立验收，审批候选后下载交付。独立 Benchmark 还能执行两个固定 Git 提交上的历史版本。
 
 ```bash

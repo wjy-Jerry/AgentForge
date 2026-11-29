@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { RepositoryMemoryComparison, RepositoryMemoryPanel } from "./RepositoryMemoryPanel";
 
 const RUNS = "/api/v1/repository-runs";
 const PROFILES = "/api/v1/repository-profiles";
@@ -12,13 +13,15 @@ const labels: Record<string, string> = {
   repository_tool_finished: "工具结果", repository_change: "文件修改", repository_review: "独立审阅",
   repository_tests: "仓库测试", independent_acceptance: "独立验收", repository_diagnostic: "修复诊断",
   repository_approval_pending: "补丁等待审批", model_call: "模型请求",
+  memory_retrieval: "长期记忆检索", memory_injected: "记忆注入与预算",
+  memory_route_signal: "记忆对选路的影响",
 };
 
-type Profile = { id: string; issue: string; commit: string; require_approval: boolean };
+type Profile = { id: string; issue: string; commit: string; require_approval: boolean; memory_available?: boolean };
 type RepoRun = {
   id: string;
   status: string;
-  request: { task: string; issue: string | null; engine: keyof typeof engines };
+  request: { task: string; issue: string | null; engine: keyof typeof engines; memory_enabled?: boolean };
   result: null | Record<string, unknown>;
 };
 type RepoEvent = { seq: number; kind: string; time: number; data: Record<string, unknown> };
@@ -44,6 +47,7 @@ export function RepositoryPanel() {
   const [profileId, setProfileId] = useState("");
   const [engine, setEngine] = useState<keyof typeof engines>("auto");
   const [assisted, setAssisted] = useState(false);
+  const [memoryEnabled, setMemoryEnabled] = useState(false);
   const [issue, setIssue] = useState("");
   const [runs, setRuns] = useState<RepoRun[]>([]);
   const [selected, setSelected] = useState("");
@@ -125,7 +129,8 @@ export function RepositoryPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify({ profile: profileId, engine, issue: issue.trim() || null,
-          routing_policy: engine === "auto" && assisted ? "assisted" : "rules" }),
+          routing_policy: engine === "auto" && assisted ? "assisted" : "rules",
+          ...(profile?.memory_available ? { memory_enabled: memoryEnabled } : {}) }),
       });
       const created: { id: string } = await response.json();
       setSelected(created.id);
@@ -177,7 +182,9 @@ export function RepositoryPanel() {
         </form>
       ) : <>
         <form className="repository-controls" onSubmit={submit}>
-          <label>仓库任务配置<select required value={profileId} onChange={(event) => setProfileId(event.target.value)}>
+          <label>仓库任务配置<select required value={profileId} onChange={(event) => {
+            setProfileId(event.target.value); setMemoryEnabled(false);
+          }}>
             {profiles.length === 0 && <option value="">没有已配置的任务</option>}
             {profiles.map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}
           </select></label>
@@ -186,6 +193,8 @@ export function RepositoryPanel() {
           </select></label>
           {engine === "auto" && <label className="checkbox"><input type="checkbox" checked={assisted}
             onChange={(event) => setAssisted(event.target.checked)} />模型辅助选路</label>}
+          {profile?.memory_available && <label className="checkbox"><input type="checkbox" checked={memoryEnabled}
+            onChange={(event) => setMemoryEnabled(event.target.checked)} />本次运行启用长期记忆</label>}
           <label className="repository-issue">任务需求（可选，留空沿用配置）<textarea rows={3} maxLength={5000} value={issue}
             onChange={(event) => setIssue(event.target.value)} /></label>
           {profile && <details className="repository-issue"><summary>配置需求与基准提交</summary>
@@ -195,8 +204,11 @@ export function RepositoryPanel() {
           <button type="submit" disabled={busy || !profile}>创建仓库运行</button>
           <button type="button" disabled={busy} onClick={() => {
             setToken(""); setProfiles([]); setRuns([]); setSelected(""); setIssue(""); setError("");
+            setMemoryEnabled(false);
           }}>断开连接</button>
         </form>
+        {profile?.memory_available && <RepositoryMemoryPanel key={profile.id} profileId={profile.id} token={token} request={request} />}
+        <RepositoryMemoryComparison token={token} request={request} />
         <div className="workspace">
           <section aria-label="仓库运行列表">
             <h3>仓库运行</h3>
@@ -213,6 +225,7 @@ export function RepositoryPanel() {
             <h3>执行记录</h3>
             {active && <>
               <p><strong>{labels[active.status] ?? active.status}</strong> · {active.request.task}</p>
+              {active.request.memory_enabled && <p className="muted">长期记忆已启用</p>}
               {active.request.issue && <details><summary>本次需求</summary><pre>{active.request.issue}</pre></details>}
               {active.result && <details open><summary>验收与执行报告</summary><pre>{JSON.stringify(active.result, null, 2)}</pre></details>}
               <div className="actions">

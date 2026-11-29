@@ -108,7 +108,10 @@ def create_app(root: Path, benchmark: Path | None = None):
         from harness.repository_api import repository_router
         from harness.repository_profiles import load_profiles
 
-        app.include_router(repository_router(root / "repository", load_profiles(), operator_token))
+        memory_summary = os.environ.get("HARNESS_REPOSITORY_MEMORY_SUMMARY")
+        app.include_router(repository_router(root / "repository", load_profiles(), operator_token,
+                                             memory_db=root / "experience.sqlite3",
+                                             memory_summary=Path(memory_summary) if memory_summary else None))
 
     frontend = Path(__file__).resolve().parents[1] / "web" / "dist"
     if (frontend / "index.html").is_file():

@@ -43,6 +43,8 @@ ul, ol { list-style: none; padding: 0; margin: 0; }
 }
 .repository-issue { flex-basis: 100%; min-width: 0; }
 .repository-controls textarea { resize: vertical; }
+.repository-memory { margin-bottom: .9rem; }
+.repository-memory > summary { margin-bottom: .6rem; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; margin-top: .65rem; white-space: nowrap; text-align: left; }
 th, td { border-bottom: 1px solid #e6edf3; padding: .6rem .55rem; }

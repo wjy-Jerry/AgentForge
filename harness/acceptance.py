@@ -5,8 +5,10 @@ import csv
 import io
 import stat
 import tempfile
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from time import sleep
 
 from app.validators.artifacts import ValidationRunner, _copy_application
 from harness.contracts import Acceptance, Task
@@ -103,13 +105,29 @@ def vehicle_requests(name):
             request("cancelled", "POST", "/reservations/{first.body.reservation_id}/cancel"), availability]
 
 
+@contextmanager
+def acceptance_workspace():
+    folder = tempfile.TemporaryDirectory(prefix="harness-acceptance-")
+    try:
+        yield Path(folder.name) / "application"
+    finally:
+        for delay in (0.025, 0.1, 0.25, 0.5, None):
+            try:
+                folder.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) != 32 or delay is None:
+                    raise
+                # A process handle can keep the directory open briefly after exit.
+                sleep(delay)
+
+
 def evaluate(task: Task, root: Path, runner: ValidationRunner) -> Acceptance:
     checks = RECORDS if task == "records" else VEHICLES
     report = Acceptance(expected=len(checks), exit_code=0)
     for name, test in checks.items():
         requests, verdict = test if task == "records" else (vehicle_requests(name), test)
-        with tempfile.TemporaryDirectory(prefix="harness-acceptance-") as temp:
-            workspace = Path(temp) / "application"
+        with acceptance_workspace() as workspace:
             _copy_application(root, workspace)
             rows, exit_code = observe(runner, workspace, requests, 35)
             if exit_code:

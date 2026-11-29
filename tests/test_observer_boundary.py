@@ -4,6 +4,7 @@ import sys
 
 import pytest
 
+from harness.acceptance import acceptance_workspace
 from harness.probe import observe
 from harness.sandbox import DockerExecutor, FixtureExecutor, RunCancelled
 
@@ -20,6 +21,33 @@ def identity():
     return {"served_by": "src.api:app" in sys.argv}
 """
 _REQUESTS = [{"name": "identity", "method": "GET", "path": "/identity"}]
+
+
+@pytest.mark.parametrize("winerror, expected_attempts", [(32, 2), (5, 1)])
+def test_acceptance_cleanup_retries_only_sharing_violations(monkeypatch, winerror, expected_attempts):
+    from tempfile import TemporaryDirectory
+
+    cleanup = TemporaryDirectory.cleanup
+    attempts = []
+
+    def temporarily_locked(folder):
+        attempts.append(folder.name)
+        if len(attempts) == 1:
+            error = PermissionError("file held during cleanup")
+            error.winerror = winerror
+            raise error
+        cleanup(folder)
+
+    with monkeypatch.context() as scope:
+        scope.setattr(TemporaryDirectory, "cleanup", temporarily_locked)
+        if winerror == 32:
+            with acceptance_workspace() as workspace:
+                workspace.mkdir()
+            assert not workspace.parent.exists()
+        else:
+            with pytest.raises(PermissionError), acceptance_workspace():
+                pass
+    assert len(attempts) == expected_attempts
 
 
 def _application(root):

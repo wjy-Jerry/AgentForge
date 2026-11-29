@@ -302,8 +302,7 @@ class CodeAgent(BaseAgent):
     def _readme(self, batch_id: str, manifest: dict) -> str:
         name = manifest.get("system_name", "Generated Application")
         has_frontend = bool(manifest.get("frontend_root"))
-        run_cmds = manifest.get("run_instructions") or ["uvicorn src.api:app --reload --reload-dir src"]
-        backend_cmd = next((c for c in run_cmds if "uvicorn" in c or "python" in c), run_cmds[0])
+        backend_cmd = "python -m uvicorn src.api:app --host 127.0.0.1 --port 8001"
         lines = [
             f"# {name}",
             "",
@@ -321,7 +320,7 @@ class CodeAgent(BaseAgent):
             "",
         ]
         if has_frontend:
-            lines += ["## 前端", "", "按 `code_manifest.json` 的运行指令访问前端。离线模板由后端同源提供，默认 http://127.0.0.1:8001 。", ""]
+            lines += ["## 前端", "", "如果应用配置为同源托管，请访问 http://127.0.0.1:8001/ 。", ""]
         lines += [
             "## 运行测试",
             "",

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +14,7 @@ from pydantic import ValidationError as PydanticValidationError
 from app.agents.code_agent import CodeManifest
 from app.agents.design_agent import DesignManifest
 from app.storage.file_store import FileStore
+from app.storage.package import MAX_FILE_BYTES, application_contents, read_regular_file
 
 ValidationRunner = Callable[[list[str], Path, int], subprocess.CompletedProcess]
 
@@ -47,19 +47,58 @@ def _run(command: list[str], cwd: Path, timeout: int = 120) -> subprocess.Comple
 
 
 def _copy_application(source: Path, destination: Path) -> None:
-    def ignored(directory, names):
-        excluded = {name for name in names if name in {"__pycache__", ".pytest_cache"}
-                    or name.startswith(".coverage") or (Path(directory) / name).is_symlink()}
-        if Path(directory) == source:
-            excluded.update({"data", "coverage.json", "pytest-results.xml"})
-        return excluded
-    shutil.copytree(source, destination, dirs_exist_ok=True, ignore=ignored)
+    destination.mkdir(parents=True, exist_ok=True)
+    for relative, content in application_contents(source):
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
 
 
-def _read_report(path: Path) -> str | None:
-    if not path.is_symlink() and path.is_file() and path.stat().st_size <= 4 * 1024 * 1024:
-        return path.read_text(encoding="utf-8")
-    return None
+def _load_report(path: Path, parse, errors: list[str]):
+    try:
+        data = read_regular_file(path, MAX_FILE_BYTES)
+        if data:
+            text = data.decode("utf-8")
+            return text, parse(text)
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, ET.ParseError):
+        errors.append(f"{path.name} is invalid")
+    else:
+        errors.append(f"{path.name} is missing or unavailable")
+    return None, None
+
+
+def _coverage_pct(text: str) -> float:
+    value = json.loads(text)["totals"]["percent_covered"]
+    if type(value) not in (int, float) or not 0 <= value <= 100:
+        raise ValueError("Coverage percentage must be between 0 and 100")
+    return value
+
+
+class _JUnitTreeBuilder(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ValueError("JUnit reports cannot contain a document type declaration")
+
+
+def _junit_counts(text: str) -> tuple[dict[str, int], int]:
+    report = ET.fromstring(text, parser=ET.XMLParser(target=_JUnitTreeBuilder()))
+    if report.tag == "testsuite":
+        cases = report.findall("testcase")
+    elif report.tag == "testsuites":
+        cases = report.findall("testsuite/testcase")
+    else:
+        raise ValueError("Invalid JUnit report root")
+    counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0, "total": len(cases)}
+    collection_errors = 0
+    for case in cases:
+        if not case.get("name"):
+            raise ValueError("JUnit test cases require a name")
+        error = case.find("error")
+        kind = ("errors" if error is not None else "failed" if case.find("failure") is not None
+                else "skipped" if case.find("skipped") is not None else "passed")
+        counts[kind] += 1
+        if error is not None and "collection" in (error.get("message", "") + error.get("type", "")).lower():
+            collection_errors += 1
+    return counts, collection_errors
 
 
 
@@ -141,7 +180,12 @@ class CodeValidator:
         self.runner = runner or _run
 
     def validate(self, batch_id: str) -> dict[str, Any]:
-        root = self.store.output_batch_dir(batch_id)
+        with tempfile.TemporaryDirectory(prefix="pipeline-smoke-") as temp:
+            target = Path(temp) / "application"
+            _copy_application(self.store.output_batch_dir(batch_id), target)
+            return self._validate_copy(batch_id, target)
+
+    def _validate_copy(self, batch_id: str, root: Path) -> dict[str, Any]:
         files = sorted((root / "src").rglob("*.py"))
         missing = self.REQUIRED_FILES - {p.name for p in (root / "src").glob("*.py")}
         if missing:
@@ -153,8 +197,9 @@ class CodeValidator:
                 raise ValidationError(f"Python syntax error: {exc}") from exc
         frontend_required = self._spec_requires_frontend(batch_id)
         frontend = root / "frontend" / "index.html"
+        frontend_present = frontend.is_file()
         if frontend_required:
-            if not frontend.is_file():
+            if not frontend_present:
                 raise ValidationError("frontend/index.html is required")
             html = frontend.read_text(encoding="utf-8").lower()
             if not all(re.search(r"<" + marker + r"\b", html) for marker in ("form", "button")):
@@ -184,24 +229,18 @@ class CodeValidator:
                     "checks": {"manifest_schema_valid": False},
                 },
             ) from exc
-        with tempfile.TemporaryDirectory(prefix="pipeline-smoke-") as temp:
-            target = Path(temp) / "application"
-            _copy_application(root, target)
-            completed = self.runner([sys.executable, "-c", SMOKE_SCRIPT], target, 30)
+        completed = self.runner([sys.executable, "-c", SMOKE_SCRIPT], root, 30)
         output = completed.stdout + completed.stderr
         result = {"validator": "code", "passed": completed.returncode == 0,
                   "score": 100 if completed.returncode == 0 else 0,
                   "checks": {"python_syntax_valid": True, "fastapi_app_importable": completed.returncode == 0,
                              "application_smoke_passed": completed.returncode == 0,
                              "manifest_consistent": completed.returncode == 0,
-                             "frontend_required": frontend_required, "frontend_present": frontend.is_file()},
+                             "frontend_required": frontend_required, "frontend_present": frontend_present},
                   "files": [p.relative_to(root).as_posix() for p in files],
                   "smoke_output": output[-6000:], "summary": output[-6000:]}
-        manifest_path = root / "code_manifest.json"
-        if manifest_path.is_file():
-            manifest = self.store.read_json(manifest_path)
-            result["generation_strategy"] = manifest.get("strategy")
-            result["limitations"] = manifest.get("limitations", [])
+        result["generation_strategy"] = manifest.get("strategy")
+        result["limitations"] = manifest.get("limitations", [])
         return _require(result)
 
     def _spec_requires_frontend(self, batch_id: str) -> bool:
@@ -220,13 +259,11 @@ class TestValidator:
         self.runner = runner or _run
 
     def validate(self, batch_id: str) -> dict[str, Any]:
-        root = self.store.output_batch_dir(batch_id)
-        tests = list((root / "tests" / "generated").rglob("test_*.py"))
-        if not tests:
-            raise ValidationError("generated pytest files are missing")
         with tempfile.TemporaryDirectory(prefix="pipeline-tests-") as temp:
             target = Path(temp) / "application"
-            _copy_application(root, target)
+            _copy_application(self.store.output_batch_dir(batch_id), target)
+            if not any(path.is_file() for path in (target / "tests" / "generated").rglob("test_*.py")):
+                raise ValidationError("generated pytest files are missing")
             # Explicit config avoids inheriting platform testpaths from a parent directory.
             config = target / "pytest-validation.ini"
             config.write_text("[pytest]\npythonpath = .\n", encoding="utf-8")
@@ -234,35 +271,28 @@ class TestValidator:
                               "-q", "tests/generated", "--continue-on-collection-errors", "--cov=src", "--cov-branch",
                               "--cov-report=term-missing", "--cov-report=json:coverage.json",
                               "--junitxml=pytest-results.xml"], target, 120)
-            output = completed.stdout + "\n" + completed.stderr
-            coverage_report = _read_report(target / "coverage.json")
-            junit_report = _read_report(target / "pytest-results.xml")
-            coverage = json.loads(coverage_report)["totals"]["percent_covered"] if coverage_report else None
-            collection_errors = 0
-            counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0, "total": 0}
-            if junit_report:
-                cases = ET.fromstring(junit_report).findall(".//testcase")
-                for case in cases:
-                    kind = ("errors" if case.find("error") is not None else "failed" if case.find("failure") is not None
-                            else "skipped" if case.find("skipped") is not None else "passed")
-                    counts[kind] += 1
-                    error = case.find("error")
-                    if error is not None and "collection" in (error.get("message", "") + error.get("type", "")).lower():
-                        collection_errors += 1
-                counts["total"] = len(cases)
+            output = (completed.stdout + "\n" + completed.stderr)[-65536:]
+            report_errors = []
+            coverage_report, coverage = _load_report(target / "coverage.json", _coverage_pct, report_errors)
+            junit_report, junit = _load_report(target / "pytest-results.xml", _junit_counts, report_errors)
+            counts, collection_errors = junit or (dict.fromkeys(("passed", "failed", "errors", "skipped", "total"), 0), 0)
+            collection_passed = junit is not None and collection_errors == 0 and completed.returncode in (0, 1)
             coverage_passed = coverage is not None and coverage >= self.COVERAGE_THRESHOLD
             tests_passed = completed.returncode == 0 and counts["passed"] > 0 and counts["failed"] == counts["errors"] == 0
             result = {"validator": "test", "passed": coverage_passed and tests_passed,
                       "score": round(coverage or 0, 2), "coverage_pct": round(coverage, 2) if coverage is not None else None,
                       "coverage_threshold": self.COVERAGE_THRESHOLD, "pytest_exit_code": completed.returncode,
-                      "checks": {"generated_tests_exist": True, "tests_collection_passed": collection_errors == 0 and completed.returncode in (0, 1),
+                      "checks": {"generated_tests_exist": True, "tests_collection_passed": collection_passed,
                                  "coverage_threshold_passed": coverage_passed, "all_tests_passed": tests_passed},
-                      "test_counts": counts, "collection_errors": collection_errors, "summary": output[-10000:]}
+                      "test_counts": counts, "collection_errors": collection_errors, "report_errors": report_errors,
+                      "summary": "\n".join([*report_errors, output[-10000:]])}
             report_dir = self.store.batch_dir(batch_id) / "单元测试"
             self.store.write_text(report_dir / "pytest_output.txt", output)
             for name, report in (("coverage.json", coverage_report), ("pytest-results.xml", junit_report)):
                 if report:
                     self.store.write_text(report_dir / name, report)
+                else:
+                    (report_dir / name).unlink(missing_ok=True)
         self.store.write_json(report_dir / "test_result.json", result)
         return _require(result)
 

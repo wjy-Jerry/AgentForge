@@ -42,7 +42,9 @@ async def create_batch(file: UploadFile = File(...), mode: str = Form("auto"), s
         raise HTTPException(status_code=400, detail={"message": "Please upload a Markdown .md file"})
     if mode not in {"auto", "manual"}:
         raise HTTPException(status_code=400, detail={"message": "mode must be auto or manual"})
-    content = await file.read()
+    content = await file.read(1024 * 1024 + 1)
+    if len(content) > 1024 * 1024:
+        raise HTTPException(413, detail={"message": "Specification exceeds 1 MiB"})
     if not content.strip():
         raise HTTPException(status_code=400, detail={"message": "Uploaded specification is empty"})
     try:
@@ -199,15 +201,19 @@ def best_of_batches(payload: BestOfRequest, background_tasks: BackgroundTasks) -
 @app.get("/api/v1/batches/{batch_id}/package")
 def package_batch(batch_id: str) -> StreamingResponse:
     """Bundle output/{batch_id}/ into a downloadable zip."""
-    _load_state_or_404(batch_id)
+    state = _load_state_or_404(batch_id)
+    if state.status != "succeeded":
+        raise HTTPException(404, detail={"message": "A completed and validated package is not available."})
     out_dir = store.output_batch_dir(batch_id)
-    files = [p for p in out_dir.rglob("*") if p.is_file()]
-    if not files:
+    if not (out_dir / "src" / "api.py").is_file():
         raise HTTPException(
             status_code=404,
             detail={"message": "No generated package found — has the pipeline completed successfully?"},
         )
-    buf = io.BytesIO(application_package(out_dir))
+    try:
+        buf = io.BytesIO(application_package(out_dir))
+    except ValueError as error:
+        raise HTTPException(422, detail={"message": "Application files exceed the package policy."}) from error
     return StreamingResponse(
         buf,
         media_type="application/zip",

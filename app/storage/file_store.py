@@ -125,7 +125,13 @@ class FileStore:
 
     def load_state(self, batch_id: str) -> BatchState:
         self.validate_batch_id(batch_id)
-        return BatchState.model_validate(self.read_json(self.generated_dir / batch_id / "batch_status.json"))
+        path = (self.generated_dir / batch_id / "batch_status.json").resolve()
+        if path.parent != self.generated_dir.resolve() / batch_id or not path.is_relative_to(self.root_dir):
+            raise ValueError("Batch state escapes its expected directory")
+        state = BatchState.model_validate(self.read_json(path))
+        if state.batch_id != batch_id:
+            raise ValueError("Batch state does not match its requested identifier")
+        return state
 
     def init_logs(self, batch_id: str) -> None:
         path = self.log_path(batch_id)

@@ -232,6 +232,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             # Hidden test names and stdout never enter traces, reports, or prompts.
             summary.pop("failures")
         else:
+            if not result.passed and getattr(result, "output", ""):
+                summary["diagnostic"] = result.output[-1800:]
             check_secret(json.dumps(summary))
         emit(label, summary)
         return summary
@@ -280,8 +282,12 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         if state["history"]:
             items.append(ContextItem("prior_attempts", compress_history(state["history"]),
                                      priority=90, source="verification_history"))
+        if state["changes"]:
+            items.append(ContextItem("candidate_changes", git_patch(base, state["changes"])[:3600],
+                                     priority=105, source="candidate_diff"))
         proposed = call(RepositoryPlan, "repository_plan",
                         "Extract acceptance criteria, select read-only tools, and plan a DAG of exact edits. "
+                        "Keep existing correct changes on repair and plan only unresolved edits. "
                         "Use as few steps as practical; each step can edit multiple files. Read keys are list, "
                         "read, search, dependencies. Read paths and list prefixes use forward slashes.",
                         items, "design")
@@ -364,6 +370,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         current = {"tests": normal, "acceptance": independent, "new_failures": regressions,
                    "preexisting_failures": sorted(set(normal["failures"]) & set(state["baseline"]["tests"]["failures"]))}
         advance("verify", verification=current)
+        if normal["exit_code"] == 2 and normal["counts"].get("errors", 0):
+            return fail("candidate_collection_regression", regressions, normal.get("diagnostic"))
         if not _comparable(normal) or not _comparable(independent):
             return advance("failed", reason="verification_infrastructure")
         old_counts = state["baseline"]["tests"]["counts"]
@@ -371,7 +379,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         if new_counts["tests"] - new_counts["skipped"] < old_counts["tests"] - old_counts["skipped"]:
             return fail("public_test_coverage_shrank")
         if regressions or not independent["passed"]:
-            return fail("test_regression" if regressions else "independent_rejection", regressions)
+            return fail("test_regression" if regressions else "independent_rejection", regressions,
+                        normal.get("diagnostic"))
         return advance("review")
 
     def review():
@@ -409,8 +418,11 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         (workspace / "draft.patch").write_bytes(diff.encode())
         return advance("ready", patch_sha256=digest, model_usage=model.usage() if hasattr(model, "usage") else None)
 
-    def fail(reason, regressions=None):
-        previous = [*state["history"], {"kind": reason, "test_summary": ", ".join(regressions or [])[:1200]}]
+    def fail(reason, regressions=None, diagnostic=None):
+        row = {"kind": reason, "test_summary": ", ".join(regressions or [])[:1200]}
+        if diagnostic:
+            row["public_test_diagnostic"] = diagnostic
+        previous = [*state["history"], row]
         emit("repository_diagnostic", previous[-1])
         strategy = state.get("strategy")
         if strategy in {"hardening", "fixed"} and request.engine == "auto":

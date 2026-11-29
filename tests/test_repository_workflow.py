@@ -65,6 +65,9 @@ class ScriptedModel:
 
 
 class ScriptedTests:
+    def __init__(self, collection_error=False):
+        self.collection_error = collection_error
+
     def probe(self):
         return "scripted-backend"
 
@@ -79,6 +82,9 @@ class ScriptedTests:
             })
         failures = ("public::known_existing",)
         if "return 3" in helper:
+            if self.collection_error:
+                return RepositoryTestResult(2, {"tests": 1, "failures": 0, "errors": 1, "skipped": 0},
+                                            ("public::collection",), "ImportError: example diagnostic")
             failures += ("public::new_regression",)
         return RepositoryTestResult(1, {"tests": 2, "failures": len(failures), "errors": 0, "skipped": 0},
                                     failures)
@@ -124,6 +130,16 @@ def test_auto_failure_escalation_and_rejection(target, tmp_path):
     assert paused["routes"][1]["reason"] == "test_regression"
     denied = run_repository(request, profile, folder, lambda *_: None, approval=False)
     assert denied["reason"] == "approval_rejected" and not (folder / "change.patch").exists()
+
+
+def test_collection_regression_is_repairable_with_public_diagnostics(target, tmp_path):
+    _, profile = target
+    model = ScriptedModel()
+    run = run_repository(RepositoryRunRequest(task="collection", engine="adaptive"), profile, tmp_path / "run",
+                         lambda *_: None, model=model, backend=ScriptedTests(collection_error=True))
+    assert run["waiting_approval"] and run["repairs"] == 1
+    assert "candidate_collection_regression" in json.dumps(model.feedback[1])
+    assert "ImportError: example diagnostic" in json.dumps(model.feedback[1])
 
 
 def test_exact_patches_are_atomic_and_frozen_tests_are_uneditable(target):

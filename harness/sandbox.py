@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -22,7 +23,14 @@ def _stop(process):
         except ProcessLookupError:
             pass
     elif process.poll() is None:
-        process.kill()
+        try:
+            subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if process.poll() is None:
+            process.kill()
 
 
 def _capture(argv: list[str], cwd: Path, timeout: int, env=None, cleanup=None, cancelled=None):
@@ -86,8 +94,11 @@ class DockerExecutor:
         self.image = image
         self.executable = executable
         self.cancelled = cancelled
+        self._image_id: str | None = None
 
     def probe(self) -> str:
+        if self._image_id is not None:
+            return self._image_id
         if not shutil.which(self.executable):
             raise RuntimeError("Docker CLI unavailable.")
         try:
@@ -96,8 +107,9 @@ class DockerExecutor:
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError("Docker inspection timed out.") from exc
         identity = outcome.stdout.strip()
-        if outcome.returncode or not identity.startswith("sha256:"):
+        if outcome.returncode or not re.fullmatch(r"sha256:[0-9a-f]{64}", identity):
             raise RuntimeError("Docker daemon or local runner image unavailable.")
+        self._image_id = identity
         return identity
 
     def command(self, args: list[str], cwd: Path, name: str) -> list[str]:
@@ -118,12 +130,13 @@ class DockerExecutor:
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m",
             "--mount", f"type=bind,source={cwd.resolve()},target=/workspace",
             "--workdir", "/workspace", "--env", "PYTHONUTF8=1", "--env", "PYTHONPATH=/workspace",
-            "--env", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1", self.image, "python", *args[1:],
+            "--env", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1", self._image_id or self.image, "python", *args[1:],
         ]
 
     def __call__(self, args: list[str], cwd: Path, timeout: int):
         if not shutil.which(self.executable):
             raise RuntimeError("Docker is required for model-generated code. Build the runner image first.")
+        self.probe()
         name = f"harness-{uuid.uuid4().hex}"
 
         def cleanup():

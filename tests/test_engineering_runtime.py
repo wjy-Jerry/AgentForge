@@ -1,4 +1,7 @@
 from decimal import Decimal
+import subprocess
+import sys
+from time import monotonic
 from types import SimpleNamespace
 
 import httpx
@@ -10,6 +13,8 @@ from app.config import Settings
 from harness.contracts import RunRequest
 from harness.model_gateway import MeteredAdapter, ModelBudgetExceeded, Pricing, ProviderLedger
 from harness.persistence import RunStore
+from harness.runtime import execute
+from harness.sandbox import DockerExecutor, FixtureExecutor
 
 
 class Reply(BaseModel):
@@ -104,3 +109,35 @@ def test_active_budget_excludes_approval_wait_and_keeps_crash_interval(monkeypat
     epoch = 405.0
     with store.workspace_claim(run_id) as (_, active, _):
         assert active == 9
+
+
+def test_expired_run_stops_before_model_setup(tmp_path):
+    with pytest.raises(TimeoutError, match="before execution"):
+        execute(RunRequest(task="records", mode="model"), tmp_path / "new", lambda *_: None,
+                remaining_seconds=0)
+    assert not (tmp_path / "new").exists()
+
+
+def test_docker_command_uses_exact_probed_image(monkeypatch, tmp_path):
+    expected = "sha256:" + "a" * 64
+    seen = []
+
+    def inspect(argv, **_):
+        seen.append(argv)
+        return subprocess.CompletedProcess(argv, 0, expected + "\n", "")
+
+    monkeypatch.setattr("harness.sandbox.shutil.which", lambda executable: executable)
+    monkeypatch.setattr("harness.sandbox.subprocess.run", inspect)
+    executor = DockerExecutor()
+    assert executor.probe() == expected
+    assert executor.probe() == expected
+    assert len(seen) == 1
+    assert executor.command([sys.executable, "-c", "print(1)"], tmp_path, "test")[-4] == expected
+
+
+def test_fixture_timeout_stops_descendant_holding_stdout(tmp_path):
+    program = "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)']); time.sleep(8)"
+    launched = monotonic()
+    result = FixtureExecutor()([sys.executable, "-c", program], tmp_path, 0.5)
+    assert result.returncode == 124
+    assert monotonic() - launched < 5.0

@@ -54,4 +54,17 @@ API 的 `model_call_limit` 计所有提供方传输尝试，SDK 的自动重试�
 
 响应模型或对应费率未知时，成本记录为空。请求开始和完成事件共用调用序号，执行器用 span ID 关联开始、完成、退出码和延迟。工具事件另有候选轮次与调用序号。可通过 `GET /api/v1/runs/{id}/trace` 排查，SSE 仍提供全部运行事件，按事件 ID 续传。
 
+## 决策权衡
+
+| 决策 | 考虑过的替代方案 | 当前验证路径 |
+| --- | --- | --- |
+| 保留统一 OpenAI 协议适配层 | 增加多供应商 SDK 或切换模型框架。两种协议已覆盖项目入口，先将调用收据、重试和计价一致化。 | 用真实 SDK 的内存 HTTP transport 校验两种协议和返回用量。 |
+| 有限角色的依赖 DAG 与只读波次 | 任意角色工具图、所有节点并行。先控制写副作用和聚合次序，只放开读操作。 | 拓扑负例、并发线程屏障、Aggregation checkpoint 恢复。 |
+| 本地 SQLite 与文件收据 | 新增分布式队列和事务存储。项目当前运行在单台机器，外部 provider 无法加入数据库事务。 | 同机双 Worker、故障注入、审批跨时段、在途工具拒绝重放。 |
+| Docker 镜像预检并锁定实际摘要 | 仅记录标签、使用宿主进程执行生成代码。标签会变化，本地执行只保留给可信 fixture。 | Linux runner 真实运行，CI 检查 UID、capabilities、网络、只读根和工作区。 |
+| 预算和追踪保存在运行事件 | 部署额外链路平台或仅保存最终汇总。当前事件能保留失败证据，REST/SSE 足够供本机调试。 | 有界重试、未知 usage、缓存价格、SSE 重放、浏览器显示。 |
+| MCP 只读 stdio 资料 | 从模型开放通用工具发现、命令和 HTTP 目的地。当前用例只需可信资料的统一协议入口。 | SDK 握手、拒绝错误能力、超时、隔离工作目录和最小环境测试。 |
+| FTS5 默认与 LSA 对照 | 同时运行向量数据库和外部 embedding。先用相同证据测局部收益。 | 同提交同语料的 16 条探针，保留逐次时延和去重后的路径排名。 |
+| 扩展契约外部评分 | 只验生成测试或由另一模型打分。业务断言更容易复查和重跑。 | 20 个任务的实际运行，独立比较响应，另外记录脚本化故障来源。 |
+
 架构依据包括 LangGraph 的状态图和 Send、Docker 非特权执行及 MCP 协议能力协商。 [LangGraph Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api) · [Docker Engine 安全机制](https://docs.docker.com/engine/security/) · [MCP 规范](https://modelcontextprotocol.io/specification/latest)

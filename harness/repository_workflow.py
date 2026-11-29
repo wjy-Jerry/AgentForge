@@ -320,6 +320,9 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         if state["history"]:
             items.append(ContextItem("failure_feedback", compress_history(state["history"]),
                                      priority=120, source="prior_verification"))
+        if state.get("scope_feedback"):
+            items.append(ContextItem("previous_edit_rejection", state["scope_feedback"], pinned=True,
+                                     source="controller_path_policy"))
         if not state.get("reads") or state["strategy"] in {"adaptive", "parallel"} and state.get("refresh"):
             fetched = [run_tool(tool.name, lambda tool=tool: read_tool(tool))
                        for tool in proposed.reads]
@@ -340,17 +343,25 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         step = next((step for step in proposed.steps if step.id not in completed and set(step.after) <= set(completed)), None)
         if step is None:
             return advance("verify")
-        suggestion = call(ChangeSet, "repository_edit", "Return exact localized edits for the current step only. "
+        suggestion = call(ChangeSet, "repository_edit", "Return only the exact localized edits for the current step. "
+                          f"The complete writable path set for this call is {json.dumps(step.paths)}. "
+                          "Even if the issue mentions other files, leave them to their own steps. "
                           "Replacement old text must match once. Output the workspace_version from the prompt.",
                           prepare_context(proposed, step), "code")
-        if any(edit.path not in step.paths for edit in suggestion.edits):
+        unplanned = sorted({edit.path for edit in suggestion.edits if edit.path not in step.paths})
+        if unplanned:
+            feedback = {"allowed_paths": step.paths, "rejected_paths": unplanned,
+                        "detail": "No edits were applied. Leave other paths to other steps."}
+            if state["strategy"] in {"adaptive", "parallel"} and not state.get("corrected_scope") and profile.repair_limit:
+                emit("repository_diagnostic", {"kind": "unplanned_edit_path", **feedback})
+                return advance("edit", scope_feedback=feedback, corrected_scope=True)
             return fail("unplanned_edit_path")
         changed = run_tool("apply_patch", lambda: amend(base, repo.commit, state["changes"], suggestion, profile))
         if "error" in changed:
             return fail("patch_" + changed["error"])
         emit("repository_change", {"step": step.id, "paths": sorted(changed),
                                   "workspace_version": workspace_version(repo.commit, changed)})
-        return advance("edit", changes=changed, completed_steps=[*completed, step.id])
+        return advance("edit", changes=changed, completed_steps=[*completed, step.id], scope_feedback=None)
 
     def verify():
         if not state["changes"]:

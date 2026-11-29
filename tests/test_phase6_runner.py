@@ -49,3 +49,8 @@ def test_heldout_grading_accepts_only_a_confined_snapshot(tmp_path):
     with pytest.raises(ValueError):
         _grade_candidate(backend, work, {"directory": "../"}, private, 5)
     assert len(calls) == 1
+
+
+def test_skipped_holdout_requirements_do_not_count_as_task_success():
+    report = {"exit_code": 0, "passed": True, "counts": {"tests": 2, "skipped": 1}}
+    assert _normalized_score(report) == (False, 1, 2)

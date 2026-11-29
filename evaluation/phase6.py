@@ -134,7 +134,7 @@ def _normalized_score(summary):
         return None, None, None
     expected = counts["tests"]
     passed = expected - sum(counts.get(key, 0) for key in ("failures", "skipped", "errors"))
-    return summary["passed"], passed, expected
+    return summary["passed"] and passed == expected, passed, expected
 
 
 def _run_repo(task, cell, work, emit, events, budget, run_id, backend):

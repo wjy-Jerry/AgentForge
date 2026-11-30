@@ -203,6 +203,31 @@ def test_repository_agent_consumes_same_commit_experience(target, tmp_path):
     assert memory.usage(namespace)
 
 
+def test_focused_workflow_records_duplicate_read_and_stops_no_progress(target, tmp_path):
+    _, profile = target
+    events = []
+
+    class RepeatingModel:
+        def generate_json(self, **kwargs):
+            if kwargs["schema"] is RepositoryPlan:
+                read = {"name": "read", "argument": "pkg/helpers.py"}
+                return {"acceptance": ["Fix total"], "reads": [read, read],
+                        "steps": [{"id": "helper", "goal": "Update helper", "after": [],
+                                   "paths": ["pkg/helpers.py"]}]}
+            context = json.loads(kwargs["user"])
+            return {"workspace_version": context["workspace_version"], "edits": [
+                {"path": "pkg/helpers.py", "operation": "replace", "old": "return 1", "new": "return 2"},
+                {"path": "pkg/helpers.py", "operation": "replace", "old": "return 2", "new": "return 1"},
+            ]}
+
+    run = run_repository(RepositoryRunRequest(task="repeat"), profile, tmp_path / "repeat",
+                         lambda kind, row: events.append((kind, row)), backend=ScriptedTests(),
+                         model=RepeatingModel())
+    assert run["reason"] == "patch_no_progress" and not run["completed"]
+    assert sum(kind == "repository_tool_cache_hit" for kind, _ in events) == 1
+    assert not any(kind == "repository_candidate" for kind, _ in events)
+
+
 def test_exact_patches_are_atomic_and_frozen_tests_are_uneditable(target):
     root, profile = target
     changes = {}

@@ -31,6 +31,7 @@ class RepositorySubmission(BaseModel):
     engine: Literal["auto", "hardening", "fixed", "adaptive", "parallel"] = "auto"
     routing_policy: Literal["rules", "assisted"] = "rules"
     memory_enabled: bool = Field(default=False, strict=True)
+    memory_policy: Literal["on", "auto"] | None = None
 
 
 class RepositoryApproval(BaseModel):
@@ -133,15 +134,16 @@ def repository_router(root: Path, profiles, token: str, *,
         profile = profiles.get(submission.profile)
         if profile is None:
             raise HTTPException(404, "Repository profile not found.")
-        if submission.memory_enabled and (memory_db is None or not profile.memory_namespace):
-            raise HTTPException(422, "Repository memory is unavailable for this profile.")
         try:
             request = RepositoryRunRequest(task=submission.profile, issue=submission.issue,
                                            engine=submission.engine, routing_policy=submission.routing_policy,
                                            require_approval=profile.require_approval, profile_revision=profile.revision(),
-                                           memory_enabled=submission.memory_enabled)
+                                           memory_enabled=submission.memory_enabled,
+                                           memory_policy=submission.memory_policy)
         except ValueError as exc:
             raise HTTPException(422, "Invalid repository task or routing settings.") from exc
+        if request.uses_memory and (memory_db is None or not profile.memory_namespace):
+            raise HTTPException(422, "Repository memory is unavailable for this profile.")
         try:
             return {"id": store.create(request, idempotency_key)}
         except ValueError as exc:

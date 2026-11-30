@@ -35,7 +35,24 @@ def compact_observation(value, text_limit=1700):
 def relevant_memory(records, issue, purpose):
     if purpose != "repository_plan":
         return []
-    api = re.search(r"\b(?:cross-file|cross-module|re-export|public API)\b|跨文件|跨模块", issue, re.I)
-    boundary = re.search(r"\b(?:eagerly|nonpositive|boundary|negative size)\b|边界|非正数", issue, re.I)
+    topics = experience_topics(issue)
     return [record for record in records if record.kind == "procedural" and record.verification == "verified"
-            and ((api and record.topic == CROSS_FILE) or (boundary and record.topic == BOUNDARY_CHECK))][:1]
+            and record.topic in topics][:1]
+
+
+def experience_topics(issue):
+    signals = {
+        CROSS_FILE: r"\b(?:cross-file|cross-module|re-export|public API)\b|跨文件|跨模块",
+        BOUNDARY_CHECK: r"\b(?:eagerly|nonpositive|boundary|negative size)\b|边界|非正数",
+    }
+    return {topic for topic, pattern in signals.items() if re.search(pattern, issue, re.I)}
+
+
+def select_auto_memory(records, issue):
+    topics = experience_topics(issue)
+    selected = {}
+    for record in records:
+        if (record.kind == "procedural" and record.verification == "verified"
+                and record.outcome == "success" and record.topic in topics):
+            selected.setdefault(record.topic, record)
+    return list(selected.values())

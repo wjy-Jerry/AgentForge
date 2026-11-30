@@ -22,7 +22,12 @@ class RepositoryRunRequest(BaseModel):
     routing_policy: Literal["rules", "assisted"] = "rules"
     require_approval: bool = True
     memory_enabled: bool = False
+    memory_policy: Literal["on", "auto"] | None = None
     profile_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @property
+    def uses_memory(self) -> bool:
+        return self.memory_enabled or self.memory_policy is not None
 
 
 class Profile(BaseModel):

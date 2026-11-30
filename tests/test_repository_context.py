@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from harness.repository_context import compact_map, compact_observation, relevant_memory
+from harness.repository_context import compact_map, compact_observation, relevant_memory, select_auto_memory
 
 
 def test_compact_map_keeps_hit_and_static_dependency():
@@ -27,3 +27,13 @@ def test_memory_gate_requires_relevant_verified_procedure():
     assert relevant_memory([episodic, unverified, good], "Cross-file API change", "repository_plan") == [good]
     assert relevant_memory([good], "Repair string formatting", "repository_plan") == []
     assert relevant_memory([good], "Cross-file API change", "repository_edit") == []
+
+
+def test_auto_memory_admits_one_success_per_matching_topic():
+    cross = SimpleNamespace(kind="procedural", verification="verified", topic="cross_file_api", outcome="success")
+    boundary = SimpleNamespace(kind="procedural", verification="verified", topic="validate_preconditions",
+                               outcome="success")
+    failed = SimpleNamespace(kind="procedural", verification="verified", topic="cross_file_api", outcome="failure")
+    assert select_auto_memory([failed, cross, cross, boundary], "Cross-file API rejects eagerly") == [cross, boundary]
+    assert select_auto_memory([cross, boundary], "Reject nonpositive sizes") == [boundary]
+    assert select_auto_memory([cross, boundary], "Fix formatting") == []

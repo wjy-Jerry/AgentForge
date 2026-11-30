@@ -20,7 +20,7 @@ def work_repository_once(store: RepositoryRunStore, profiles):
             memory = None
             try:
                 profile = profiles[request.task]
-                if request.memory_enabled:
+                if request.uses_memory:
                     from harness.experience import ExperienceStore
                     from harness.experience_policy import ExperienceSession
 
@@ -63,7 +63,9 @@ def main():
     start.add_argument("profile")
     start.add_argument("--engine", choices=("auto", "hardening", "fixed", "adaptive", "parallel"), default="auto")
     start.add_argument("--routing-policy", choices=("rules", "assisted"), default="rules")
-    start.add_argument("--memory", action="store_true")
+    memory = start.add_mutually_exclusive_group()
+    memory.add_argument("--memory", action="store_true")
+    memory.add_argument("--memory-policy", choices=("on", "auto"))
     resume = sub.add_parser("approve")
     resume.add_argument("run_id")
     resume.add_argument("--reject", action="store_true")
@@ -80,6 +82,7 @@ def main():
                                                     routing_policy=args.routing_policy,
                                                     require_approval=profile.require_approval,
                                                     memory_enabled=args.memory,
+                                                    memory_policy=args.memory_policy,
                                                     profile_revision=profile.revision()))
     else:
         run_id = args.run_id

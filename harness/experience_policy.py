@@ -43,6 +43,10 @@ _FAILURE = {
     "heldout_failed": "false_success",
 }
 _EXPERIENCE_TERMS = ("api", "change", "repository", "module", "patch", "tests", "budget")
+_COMPACT_ADVICE = {
+    CROSS_FILE: "Check the implementation and public import separately.",
+    BOUNDARY_CHECK: "Verify whether failure is expected at call time or during iteration.",
+}
 
 
 class MemoryReader(Protocol):
@@ -74,15 +78,21 @@ class ExperienceSession:
                                                 for r in records]})
         return records
 
-    def context_items(self, records, encoder):
+    def context_items(self, records, encoder, *, compact=False):
         payloads = []
         spent = 0
         for record in records:
             # Only controller-authored vocabulary enters prompts. Arbitrary stored text never does.
-            value = {"type": record.kind, "experience": _ADVICE[record.topic.partition("/")[0]],
-                     "verification": record.verification, "scope": "same repository commit"}
+            topic = record.topic.partition("/")[0]
+            if compact:
+                if topic not in _COMPACT_ADVICE:
+                    continue
+                value = _COMPACT_ADVICE[topic]
+            else:
+                value = {"type": record.kind, "experience": _ADVICE[topic],
+                         "verification": record.verification, "scope": "same repository commit"}
             cost = count_tokens(json.dumps(value, ensure_ascii=False), encoder) + 45
-            if spent + cost <= self.limit:
+            if spent + cost <= (min(self.limit, 256) if compact else self.limit):
                 spent += cost
                 payloads.append(ContextItem(f"memory_{record.id}", value, priority=72,
                                             source={"id": record.id, "run": record.source_run,

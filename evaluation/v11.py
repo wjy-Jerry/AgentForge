@@ -6,6 +6,7 @@ import hashlib
 import json
 import random
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 from app.config import ROOT_DIR, get_settings
@@ -72,6 +73,15 @@ def schedule(seed):
     return cells
 
 
+def followup_schedule():
+    return [{"task_id": task, "arm": arm, "study": study, "mode": "model", "repeat": 2, "split": "holdout"}
+            for task, arm, study in (
+                ("packaging-public-versions", "mini_refit", "external"),
+                ("first-or-none", "memory_auto_revised", "memory"),
+                ("packaging-public-versions", "focused_repair", "repair"),
+            )]
+
+
 def frozen_memory(snapshot, database):
     raw = snapshot.read_bytes()
     if digest(raw) != MEMORY_DIGEST:
@@ -88,7 +98,7 @@ def frozen_memory(snapshot, database):
     return reader, namespace
 
 
-def run(output, more_itertools, packaging, snapshot, *, seed, limit=None):
+def run(output, more_itertools, packaging, snapshot, *, seed, limit=None, followup=None):
     output = output.resolve()
     if any(output.is_relative_to(path.resolve()) for path in (ROOT_DIR, more_itertools, packaging)):
         raise ValueError("Keep the output outside the three repositories.")
@@ -102,7 +112,7 @@ def run(output, more_itertools, packaging, snapshot, *, seed, limit=None):
     tasks = {target.id: target, "chunked-exact": load_registry(more_itertools)["chunked-exact"],
              "first-or-none": memory_registry(more_itertools)["first-or-none"]}
     backend = RepositoryDocker()
-    cells = schedule(seed)
+    cells = followup_schedule() if followup else schedule(seed)
     manifest = {
         "schema": "agentforge-performance-v1", "commit": _git("rev-parse", "HEAD"), "source": _source_digests(),
         "schedule": cells, "seed": seed, "model": models[0], "image": backend.probe(),
@@ -111,12 +121,29 @@ def run(output, more_itertools, packaging, snapshot, *, seed, limit=None):
         "mini_swe_agent": package_version("mini-swe-agent"), "comparator": "pinned upstream loop, typed tools",
         "tasks": {key: metadata if key == target.id else task.metadata() for key, task in tasks.items()},
     }
-    with ExperimentStore(output, manifest) as store:
-        budget = ProviderBudget(output / "provider-budget.sqlite", **BUDGET)
+    budget_root = output
+    parent_manifest = None
+    if followup:
+        budget_root = followup.resolve(strict=True)
+        if budget_root == output or not (budget_root / "provider-budget.sqlite").is_file():
+            raise ValueError("A follow-up requires the existing primary provider ledger and a separate output.")
+        parent_raw = (budget_root / "manifest.json").read_bytes()
+        parent_manifest = json.loads(parent_raw)
+        for key in ("schema", "seed", "model", "image", "provider_limits", "task_limits", "tasks",
+                    "frozen_memory_sha256", "endpoint_sha256", "mini_swe_agent"):
+            if parent_manifest[key] != manifest[key]:
+                raise ValueError(f"Follow-up differs from the primary study in {key}.")
+        manifest["primary_manifest_sha256"] = digest(parent_raw)
+    with ExitStack() as stack:
+        if parent_manifest is not None:
+            stack.enter_context(ExperimentStore(budget_root, parent_manifest))
+        store = stack.enter_context(ExperimentStore(output, manifest))
+        budget = ProviderBudget(budget_root / "provider-budget.sqlite", **BUDGET)
         budget.recover_interrupted()
         reader, namespace = frozen_memory(snapshot, output / "frozen-memory.sqlite")
         for cell in cells:
-            if limit == 0 or budget.summary()["stop_reason"]:
+            available = budget.summary()
+            if limit == 0 or available["stop_reason"] or (followup and available["remaining_calls"] < 2):
                 break
             if not store.pending(cell):
                 continue
@@ -136,12 +163,13 @@ def run(output, more_itertools, packaging, snapshot, *, seed, limit=None):
             try:
                 if arm.startswith("mini_"):
                     result = run_external(task, work, emit, budget, run_id, backend, limits=LIMITS,
-                                          compact_history=arm == "mini_compact")
+                                          compact_history=arm != "mini_legacy", budget_aware=arm == "mini_refit")
                 else:
-                    policy = {"memory_on": "on", "memory_auto": "auto"}.get(arm)
+                    policy = {"memory_on": "on", "memory_auto": "auto", "memory_auto_revised": "auto"}.get(arm)
                     profile = Profile.model_validate(task.profile.model_dump() | LIMITS | {
                         "context_mode": "legacy" if arm == "legacy" else "focused",
                         "memory_namespace": namespace if policy else None,
+                        "repair_edit_in_place": arm == "focused_repair",
                     })
                     request = RepositoryRunRequest(task=task.id, engine="adaptive", memory_policy=policy)
                     memory = ExperienceSession(reader, namespace, profile.commit, task.id, run_id,
@@ -173,10 +201,12 @@ def main():
         parser.add_argument(f"--{argument}", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=111)
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--follow-up", type=Path, help="Primary output directory with the shared provider ledger")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
-    run(args.output, args.more_itertools, args.packaging, args.snapshot, seed=args.seed, limit=args.limit)
+    run(args.output, args.more_itertools, args.packaging, args.snapshot, seed=args.seed, limit=args.limit,
+        followup=args.follow_up)
 
 
 if __name__ == "__main__":

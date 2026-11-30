@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Literal
 import time
 from urllib.parse import urlsplit
 
@@ -17,6 +18,7 @@ class RetrievalForgeBinding(BaseModel):
     repository: str = Field(pattern=r'^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$')
     dependencies: tuple[tuple[str, str], ...] = Field(default=(), max_length=32)
     timeout_seconds: float = Field(default=1, gt=0, le=5, allow_inf_nan=False)
+    mode: Literal['hybrid', 'dense', 'adaptive'] = 'hybrid'
 
     @field_validator('base_url')
     @classmethod
@@ -34,6 +36,36 @@ class EvidenceUnavailable(ValueError):
 
 def scope(owner):
     return owner['kind'], owner['name'], owner['revision']
+
+
+def snapshot_files(manifest, snapshot, expected):
+    owners = {scope(row['identity']): row['files'] for row in manifest['sources']}
+    if manifest['id'] != snapshot or set(owners) != expected or len(owners) != len(manifest['sources']):
+        raise EvidenceUnavailable('Snapshot source binding differs')
+    return owners
+
+
+def publish_candidate(binding, repo, source_path, package_sources=(), *, timeout=120):
+    """Index a deliberately staged candidate Git commit. Caller owns the service's input paths."""
+    if not 0 < timeout <= 130:
+        raise ValueError('Invalid candidate indexing timeout')
+    packages = [{**record, 'kind': 'package'} for record in package_sources]
+    if sorted((record['name'], record['revision']) for record in packages) != sorted(binding.dependencies):
+        raise ValueError('Candidate indexing must use the same dependency release set')
+    own = ('repository', binding.repository, repo.commit)
+    expected = {own, *(scope(record) for record in packages)}
+    request = {'parent': binding.snapshot, 'sources': [dict(kind='repository', name=binding.repository,
+               revision=repo.commit, path=source_path), *packages]}
+    deadline = time.monotonic() + timeout
+    try:
+        with httpx.Client(base_url=binding.base_url, trust_env=False) as client:
+            receipt = request_json(client, 'POST', '/v1/snapshots', deadline, request)
+            candidate = RetrievalForgeBinding.model_validate(binding.model_dump() | {'snapshot': receipt['id']})
+            info = request_json(client, 'GET', f'/v1/snapshots/{candidate.snapshot}', deadline)
+            snapshot_files(info, candidate.snapshot, expected)
+        return candidate
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise EvidenceUnavailable('Candidate snapshot could not be verified') from error
 
 
 def request_json(client, method, path, deadline, payload=None):
@@ -61,12 +93,11 @@ def retrieve_bound(binding, repo, query, limit, remaining, *, transport=None):
     try:
         with httpx.Client(base_url=binding.base_url, transport=transport, trust_env=False) as client:
             manifest = request_json(client, 'GET', f'/v1/snapshots/{binding.snapshot}', deadline)
-            owners = {scope(row['identity']): row['files'] for row in manifest['sources']}
-            if (manifest['id'] != binding.snapshot or set(owners) != expected
-                    or len(owners) != len(manifest['sources'])):
-                raise EvidenceUnavailable('Snapshot source binding differs')
-            response = request_json(client, 'POST', '/v1/retrieve', deadline,
-                                    {'snapshot': binding.snapshot, 'query': query[:8000], 'top_k': limit})
+            owners = snapshot_files(manifest, binding.snapshot, expected)
+            payload = {'snapshot': binding.snapshot, 'query': query[:8000], 'top_k': limit}
+            if binding.mode != 'hybrid':
+                payload['mode'] = binding.mode
+            response = request_json(client, 'POST', '/v1/retrieve', deadline, payload)
         if response['snapshot_id'] != binding.snapshot or len(response['results']) > limit:
             raise EvidenceUnavailable('Unexpected retrieval scope')
         results = []

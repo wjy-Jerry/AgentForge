@@ -1,5 +1,17 @@
 # Verified project facts
 
+## Performance branch
+
+- Phase 5–8 historical reports and ledgers contain 109 recorded requests and 372,052 Token. The v1.1 study shared one ledger across custom tasks, mini-swe-agent, and one official-task prediction. It used 36 requests and 92,181 Token and stopped at its request ceiling.
+- Focused context on `chunked-exact` used 4,147 input Token versus 6,515 with legacy. Both used two requests and passed 4/4 blind checks. The additional `packaging` case did not replicate the savings or success. Legacy passed 5/5 and focused failed before blind grading.
+- On the pinned `packaging` task, the mini-swe-agent adapter refit three prompts and reached its seven-request limit within the unchanged Token ceilings. The legacy and compact controls reached four and five requests. None produced a graded candidate.
+- The official SWE-bench Lite harness completed one blinded Flask prediction with an applied patch and 0/1 resolved instances. It passed one of two required changed tests and all 50 regression tests. The separate trusted gold control passed both changed tests and all 50 regression tests.
+- On one new Memory comparison, both Off and On passed 3/3. On used 723 more input Token and one more request. The initial Auto cell injected zero memory due to a fixed gate defect. Corrected Auto and same-step repair have offline regression coverage. The default remains Memory Off.
+- Windows full regression recorded 233 passes and 5 skips. WSL recorded 76 targeted passes including the Docker integrations and symlink coverage. The production React build passed.
+- The stable recommendation is `v1.0.0-rc1` at `65a117c`. The [performance study](v11-performance.md) records the raw denominators, follow-up limits, and source revisions.
+
+## v1.0.0-rc1 release
+
 - AgentForge provides an offline FastAPI/React application fixture and a separately configured repository workflow. The fixture demo performed one repair, passed all three independent checks, paused approval, and resumed under a different worker before ZIP delivery. It made zero model requests.
 - The repository workflow reads a pinned Git object and makes disposable copies. It applies typed, versioned text edits and runs the repository suite and separate independent tests in Docker. Phase 5 recorded two real-model candidates that independently passed and were held for approval.
 - Every online attempt in the Phase 8 study uses the same pre-send provider budget and response usage accounting. Pricing remains unconfigured.

@@ -56,6 +56,7 @@ The controller reads committed Git objects and builds a separate candidate works
 
 ## Measurement and release evidence
 
+- [Performance and reliability study](docs/v11-performance.md)
 - [Final release report and reproducibility](docs/phase8-release.md)
 - [Verified project facts](docs/verified-project-facts.md)
 - [Open-source integration, probes, and licenses](docs/phase8-components.md)
@@ -63,7 +64,9 @@ The controller reads committed Git objects and builds a separate candidate works
 - [Memory experiments and replay controls](docs/phase7-memory.md)
 - [Earlier generation, repair, and execution audit](docs/phase3-audit.md)
 
-All provider-facing final-stage attempts share a single durable budget ledger. The external comparator uses a pinned upstream mini-swe-agent loop with our restricted operations instead of its standard shell interface. Comparisons are custom tasks under a common independent grader. They are not official SWE-bench scores.
+The performance study shares one provider ledger across native, external, follow-up, and official-task inference. The mini-swe-agent comparator runs the pinned upstream loop through the project's typed tools and independent grader. The study reports those custom tasks separately from the official SWE-bench Lite trial and the offline regressions. `v1.0.0-rc1` remains the recommended stable release.
+
+Memory remains off by default. An operator-configured profile can opt into `--memory-policy on` or `--memory-policy auto` in `harness.repository_cli`. Auto considers verified procedures on the first plan, fits them after repository evidence, and uses current verification feedback during repair. The API accepts the corresponding `memory_policy` field.
 
 ## Scope
 

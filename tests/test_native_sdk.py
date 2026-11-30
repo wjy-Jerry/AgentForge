@@ -6,6 +6,7 @@ import unittest
 
 from harness.runtime_store import RunBusy, SQLiteCheckpointStore
 from harness.sdk import ExecutionPolicy, Final, ModelReply, NativeRuntime, RetryableRead, Tool, ToolCall
+from harness.artifacts import FileArtifacts
 
 
 class Controller:
@@ -77,6 +78,28 @@ class NativeTests(unittest.TestCase):
                                self.store, version='invalid-arguments')
         self.assertEqual(native.run('r', 'invalid')['status'], 'failed')
         self.assertNotIn('raw private details', str(self.store.events('r')))
+
+    def test_context_and_verified_artifact_are_bound_to_the_checkpoint(self):
+        contexts = []
+        artifacts = FileArtifacts(self.directory / 'artifacts')
+
+        def context(task, *, timeout):
+            self.assertGreater(timeout, 0)
+            contexts.append(task)
+            return [{'path': 'reference.txt', 'text': 'fixture value'}]
+
+        runtime = NativeRuntime(Controller(), {'sample': Tool(dict, lambda args, _: args['n'])},
+                                self.store, version='artifact-test-v1', context=context, artifacts=artifacts,
+                                verifier=lambda result: result == 4)
+        state = runtime.run('r', 'calculate')
+        self.assertEqual(state['status'], 'succeeded')
+        self.assertEqual(artifacts.read(state['artifact']), b'4')
+        self.assertEqual(state['messages'][1]['trust'], 'untrusted')
+        self.assertEqual(runtime.run('r', 'calculate'), state)
+        self.assertEqual(contexts, ['calculate'])
+        self.assertNotIn('fixture value', str(self.store.events('r')))
+        with self.assertRaises(ValueError):
+            artifacts.read('../outside')
 
     def test_crash_after_write_leaves_unknown_effect_and_never_replays(self):
         entry = '''

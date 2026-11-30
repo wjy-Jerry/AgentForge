@@ -9,7 +9,7 @@ import json
 import math
 import re
 import time
-from typing import Literal, Protocol
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 from harness.runtime_store import encode
 
@@ -39,12 +39,46 @@ class ModelProvider(Protocol):
                 timeout: float) -> ModelReply: ...
 
 
+class ContextProvider(Protocol):
+    def __call__(self, task: str, *, timeout: float) -> Sequence[Mapping]: ...
+
+
+class Verifier(Protocol):
+    def __call__(self, result: object) -> bool: ...
+
+
+class ArtifactStore(Protocol):
+    def put(self, content: bytes) -> str: ...
+
+    def read(self, digest: str) -> bytes: ...
+
+
+class RuntimeState(TypedDict):
+    status: str
+    fingerprint: str
+    expires: float
+    messages: list[dict]
+    steps: int
+    model_calls: int
+    tool_calls: int
+    tokens: int
+    action: dict | None
+    pending: dict | None
+    reason: NotRequired[str]
+    result: NotRequired[object]
+    artifact: NotRequired[str]
+    final_answer: NotRequired[object]
+
+
+RuntimeEvent = tuple[str, dict]
+
+
 class CheckpointStore(Protocol):
     def claim(self, run_id: str) -> AbstractContextManager: ...
 
-    def load(self, run_id: str) -> dict | None: ...
+    def load(self, run_id: str) -> RuntimeState | None: ...
 
-    def save(self, run_id: str, state: dict, events: Sequence[tuple[str, dict]]) -> None: ...
+    def save(self, run_id: str, state: RuntimeState, events: Sequence[RuntimeEvent]) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -97,12 +131,14 @@ class NativeRuntime:
 
     def __init__(self, model: ModelProvider, tools: ToolRegistry, checkpoint: CheckpointStore, *,
                  version: str, policy: ExecutionPolicy = ExecutionPolicy(),
-                 verifier: Callable[[object], bool] | None = None):
+                 verifier: Verifier | None = None, context: ContextProvider | None = None,
+                 artifacts: ArtifactStore | None = None):
         if not version or any(not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}', n) or tool.effect not in ('read', 'write')
                               for n, tool in tools.items()):
             raise ValueError('Invalid runtime version or tool registration')
         self.model, self.tools, self.checkpoint = model, dict(tools), checkpoint
         self.version, self.policy, self.verifier = version, policy, verifier
+        self.context, self.artifacts = context, artifacts
         self.tool_specs = encode([{'name': name, 'effect': tool.effect, 'description': tool.description,
                                    'input_schema': tool.input_schema or {'type': 'object'}}
                                   for name, tool in sorted(self.tools.items())])
@@ -114,11 +150,13 @@ class NativeRuntime:
         return json.loads(value_json)
 
     def run(self, run_id: str, task: str, *, approval: tuple[str, bool] | None = None,
-            cancelled: Callable[[], bool] = lambda: False) -> dict:
+            cancelled: Callable[[], bool] = lambda: False) -> RuntimeState:
         if not run_id or len(run_id) > 128 or not isinstance(task, str) or not task:
             raise ValueError('Invalid run ID or task')
         self._payload(task)
         signature = [self.version, task, asdict(self.policy), self.tool_specs]
+        if self.context is not None or self.artifacts is not None:
+            signature += [self.context is not None, self.artifacts is not None]
         fingerprint = hashlib.sha256(encode(signature).encode()).hexdigest()
 
         with self.checkpoint.claim(run_id):
@@ -159,9 +197,19 @@ class NativeRuntime:
             timeout = state['expires'] - time.time()
             if timeout <= 0:
                 return self._stop(run_id, state, 'failed', 'deadline')
+            if self.context is not None and len(state['messages']) == 1 and state['model_calls'] == 0:
+                try:
+                    evidence = self._payload(list(self.context(state['messages'][0]['text'], timeout=timeout)))
+                except Exception as error:
+                    return self._stop(run_id, state, 'failed', type(error).__name__)
+                state['messages'].append({'role': 'context', 'trust': 'untrusted', 'data': evidence})
+                self._save(run_id, state, 'context_prepared', items=len(evidence))
+                continue
             if 'final_answer' in state:
                 try:
                     accepted = self.verifier is None or self.verifier(self._payload(state['final_answer'])) is True
+                    if accepted and self.artifacts is not None:
+                        state['artifact'] = self.artifacts.put(encode(state['final_answer']).encode())
                 except Exception as error:
                     return self._stop(run_id, state, 'failed', type(error).__name__)
                 if not accepted:

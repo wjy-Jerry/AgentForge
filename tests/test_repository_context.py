@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
-from harness.repository_context import compact_map, compact_observation, relevant_memory, select_auto_memory
+from harness.context_budget import ContextItem, pack_context
+from harness.repository_context import compact_map, compact_observation, memory_fits, relevant_memory, select_auto_memory
 
 
 def test_compact_map_keeps_hit_and_static_dependency():
@@ -37,3 +38,11 @@ def test_auto_memory_admits_one_success_per_matching_topic():
     assert select_auto_memory([failed, cross, cross, boundary], "Cross-file API rejects eagerly") == [cross, boundary]
     assert select_auto_memory([cross, boundary], "Reject nonpositive sizes") == [boundary]
     assert select_auto_memory([cross, boundary], "Fix formatting") == []
+
+
+def test_auto_memory_reserves_space_only_after_preserving_source_and_pinned_context():
+    required = ContextItem("task", "retain this demand", pinned=True)
+    source = ContextItem("source", "x" * 400)
+    assert memory_fits(pack_context([required], 300))
+    assert not memory_fits(pack_context([required], 200))
+    assert not memory_fits(pack_context([required, source], 300))

@@ -56,3 +56,8 @@ def select_auto_memory(records, issue):
                 and record.outcome == "success" and record.topic in topics):
             selected.setdefault(record.topic, record)
     return list(selected.values())
+
+
+def memory_fits(packed, reserve=256):
+    return (packed.report["estimated_tokens"] + reserve <= packed.report["limit"] and all(
+        item["disposition"] in {"pinned", "included"} for item in packed.report["items"]))

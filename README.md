@@ -4,6 +4,8 @@ AgentForge is a repository-level coding harness with explicit model and tool bud
 
 The release candidate preserves the original linear implementation, a fixed LangGraph pipeline, and adaptive execution. Repository runs use a focused Python/AST map, bounded file excerpts, exact versioned edits, and independent acceptance. Optional cross-task memory starts disabled. Use the bundled phase reports for measured results and known limits.
 
+The local advanced queue also documents the optional RetrievalForge binding, offline comparison and blinded SWE-bench controls. [Advanced experiment guide](docs/advanced-queue.md)
+
 ## Quick start
 
 Use Python 3.12 or 3.13, Node.js with npm, and Git. A Docker daemon is required for real repository execution. The offline application fixture works without a model API key.

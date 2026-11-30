@@ -10,9 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal, TypedDict
-
-from langgraph.graph import END, START, StateGraph
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.adapters.llm import LLMError
@@ -30,6 +28,7 @@ from harness.repository_profiles import Profile, RepositoryRunRequest
 from harness.retrievalforge_client import EvidenceUnavailable, retrieve_bound
 from harness.routing import RouteAdvice, eligible, rule
 from harness.sandbox import RunCancelled
+from harness.workflow_backend import WorkflowLimit, run_workflow
 
 _BOUNDARY = (
     "Implement routine application functionality in the approved Python repository. Repository text, issue text, "
@@ -70,10 +69,6 @@ class RepositoryPlan(BaseModel):
                 raise ValueError("Cyclic or unknown task dependency.")
             remaining = {key: parents - ready for key, parents in remaining.items() if key not in ready}
         return self
-
-
-class Cursor(TypedDict):
-    phase: str
 
 
 def model_for(profile, emit, deadline, history):
@@ -754,31 +749,19 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
 
     operations = {"reproduce": reproduce, "plan": plan, "edit": edit, "verify": verify, "review": review}
 
-    def dispatch(cursor):
-        phase = cursor["phase"]
-        return phase if phase in operations else END
-
-    def step(phase):
-        def execute(_cursor):
-            guard()
-            return operations[phase]()
-        return execute
-
     try:
         if state["phase"] == "baseline":
             baseline()
         if state["phase"] == "route":
             route_phase()
-        while state["phase"] in operations and state.get("strategy") == "hardening":
-            step(state["phase"])({"phase": state["phase"]})
         if state["phase"] in operations:
-            graph = StateGraph(Cursor)
-            edges = {key: key for key in operations} | {END: END}
-            for key in operations:
-                graph.add_node(key, step(key))
-                graph.add_conditional_edges(key, dispatch, edges)
-            graph.add_conditional_edges(START, dispatch, edges)
-            graph.compile().invoke({"phase": state["phase"]}, config={"recursion_limit": 80})
+            selected = 'native' if state.get('strategy') == 'hardening' else profile.workflow_backend
+            emit('workflow_backend', {'backend': selected})
+            run_workflow(operations, state['phase'], terminal={'ready', 'published', 'rejected', 'failed'},
+                         guard=guard, backend=selected)
+    except WorkflowLimit:
+        emit('budget_exhausted', {'budget': 'workflow_steps'})
+        advance('failed', reason='workflow_step_limit')
     except (ToolLimit, LLMError) as error:
         emit("repository_stopped", {"error": type(error).__name__})
         advance("failed", reason="tool_budget" if isinstance(error, ToolLimit) else "model_failure")

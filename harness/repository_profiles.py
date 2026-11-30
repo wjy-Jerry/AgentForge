@@ -53,6 +53,7 @@ class Profile(BaseModel):
     context_mode: Literal["focused", "legacy"] = "focused"
     retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
     retrievalforge: RetrievalForgeBinding | None = None
+    workflow_backend: Literal['langgraph', 'native'] = 'langgraph'
     review_mode: Literal["strategy", "serial", "parallel", "inline"] = "strategy"
     memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
     memory_context_limit: int = Field(default=1200, ge=128, le=4000)
@@ -65,6 +66,8 @@ class Profile(BaseModel):
 
     def revision(self) -> str:
         exclude = set()
+        if self.workflow_backend == 'langgraph':
+            exclude.add('workflow_backend')
         if self.retrievalforge is None:
             exclude.add("retrievalforge")
         if self.memory_namespace is None and self.memory_context_limit == 1200:

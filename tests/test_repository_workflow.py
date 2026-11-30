@@ -114,6 +114,28 @@ def test_cross_file_repair_preserves_existing_failure_and_approval(target, tmp_p
     assert git(source, "status", "--porcelain") == ""
 
 
+def test_repository_schedulers_produce_same_repair_and_approval(target, tmp_path):
+    _, profile = target
+    request = RepositoryRunRequest(task='scheduler-ab', engine='parallel')
+    outcomes = []
+    for scheduler in ('langgraph', 'native'):
+        selected = profile.model_copy(update={'workflow_backend': scheduler})
+        events = []
+
+        def emit(kind, data):
+            events.append((kind, data))
+
+        folder = tmp_path / scheduler
+        paused = run_repository(request, selected, folder, emit, model=ScriptedModel(), backend=ScriptedTests())
+        assert paused['waiting_approval'] and not (folder / 'change.patch').exists()
+        result = run_repository(request, selected, folder, emit, approval=True)
+        assert result['completed']
+        assert ('workflow_backend', {'backend': scheduler}) in events
+        outcomes.append((result['repairs'], result['verification'], (folder / 'change.patch').read_bytes(),
+                         [kind for kind, _ in events if kind != 'workflow_backend']))
+    assert outcomes[0] == outcomes[1]
+
+
 def test_auto_failure_escalation_and_rejection(target, tmp_path):
     _, profile = target
     request = RepositoryRunRequest(task="simple", issue="Make total return 4.", require_approval=True)

@@ -6,6 +6,12 @@ The release candidate preserves the original linear implementation, a fixed Lang
 
 The local advanced queue also documents the optional RetrievalForge binding, offline comparison and blinded SWE-bench controls. [Advanced experiment guide](docs/advanced-queue.md)
 
+The V2 experiment branch adds a repository scheduler selectable per profile and a standalone SDK. Try the arithmetic fixture without installing LangGraph or any application dependencies. [Native runtime and SDK guide](docs/native-runtime.md)
+
+```sh
+python -S -m harness.sdk_cli --state /tmp/agentforge-sdk-demo 7 13 -2
+```
+
 ## Quick start
 
 Use Python 3.12 or 3.13, Node.js with npm, and Git. A Docker daemon is required for real repository execution. The offline application fixture works without a model API key.
@@ -43,7 +49,7 @@ flowchart LR
     UI[React or CLI] --> API[FastAPI and SQLite run queue]
     API --> Worker[Controller and worker]
     Worker --> Context[Git snapshot and scoped Python map]
-    Context --> Graph[Linear or LangGraph execution]
+    Context --> Graph[Shared native or LangGraph workflow]
     Graph --> Meter[Metered model gateway]
     Graph --> Candidate[Restricted versioned edits]
     Candidate --> Docker[Offline Docker and test runner]

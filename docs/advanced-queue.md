@@ -23,3 +23,17 @@ python -m evaluation.v11_swebench_grade --help
 ```
 
 The existing `swebench==4.1.0` scorer and restrictions are unchanged. Two historical reference-only Docker controls are available, with separate Docker runs still required for this new manifest. The offline verification results and any new model outcomes are tracked separately.
+
+## V2 controlled comparisons
+
+`workflow_backend` selects the repository scheduler. `context_allocation: balanced` interleaves optional evidence groups after the controller inputs. `repair_admission: budgeted` checks that enough resources remain for a replan and a verification round. Its estimate can be conservative on fast workloads. All are optional, and default profile revisions remain compatible. The operator profile defaults to the existing priority allocator and fixed repair admission.
+
+The actual loopback fixture covers LangGraph and Native with FTS5 or RetrievalForge Hybrid and the Native/Adaptive arm. It uses one seeded Git fixture, a deterministic encoder and scripted test results. It also checks rebinding after a deliberate candidate Git commit. Use the dispatch microbenchmark to isolate scheduling and SQLite costs from that test fixture.
+
+```sh
+PYTHONPATH=".:$RETRIEVALFORGE_SRC" python -m pytest -o junit_family=xunit1 -q tests/test_retrievalforge_loopback.py
+python -m evaluation.runtime_benchmark runtime-raw.json
+python -S -m evaluation.v2_study_plan blinded.json study-envelope.json
+```
+
+The budget planner validates the blinded manifest and reports the resource envelope for A–E. It contacts no provider and invokes no grader. Use separate development and holdout budgets, pin the same model revision within paired comparisons, and account for missing candidate predictions in the original denominator. Keep scorer data out of the model and repository snapshot roots.

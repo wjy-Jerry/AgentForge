@@ -51,6 +51,7 @@ class Profile(BaseModel):
     context_token_limit: int = Field(default=11000, ge=512, le=48000)
     context_order: Literal["priority", "fifo"] = "priority"
     context_mode: Literal["focused", "legacy"] = "focused"
+    context_allocation: Literal['priority', 'balanced'] = 'priority'
     retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
     retrievalforge: RetrievalForgeBinding | None = None
     workflow_backend: Literal['langgraph', 'native'] = 'langgraph'
@@ -58,6 +59,7 @@ class Profile(BaseModel):
     memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
     memory_context_limit: int = Field(default=1200, ge=128, le=4000)
     repair_limit: int = Field(default=2, ge=0, le=4)
+    repair_admission: Literal['fixed', 'budgeted'] = 'fixed'
     repair_edit_in_place: bool = False
     tool_call_limit: int = Field(default=24, ge=4, le=80)
     fault_localization: bool = False
@@ -74,6 +76,10 @@ class Profile(BaseModel):
             exclude.update(("memory_namespace", "memory_context_limit"))
         if self.context_mode == "focused":
             exclude.add("context_mode")
+        if self.context_allocation == 'priority':
+            exclude.add('context_allocation')
+        if self.repair_admission == 'fixed':
+            exclude.add('repair_admission')
         if not self.repair_edit_in_place:
             exclude.add("repair_edit_in_place")
         if not self.fault_localization:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -20,6 +20,7 @@ class ContextItem:
     source: str | dict | None = None
     pinned: bool = False
     trimmable: bool = False
+    category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,7 @@ def pack_context(
     limit: int,
     *,
     encoder: Callable | None = None,
+    balanced: bool = False,
 ) -> PackedContext:
     """Pack exact serialized user content and retain a metadata-only selection report."""
     if limit <= 0:
@@ -95,7 +97,11 @@ def pack_context(
         return {"key": item.key, "source": item.source, "disposition": disposition}
 
     decisions = [entry(item, "pinned") for item in pinned]
-    for item in sorted((item for item in items if not item.pinned), key=lambda item: -item.priority):
+    optional = sorted((item for item in items if not item.pinned), key=lambda item: -item.priority)
+    if balanced:
+        optional, duplicates = _allocate_order(optional)
+        decisions.extend(entry(item, 'duplicate') for item in duplicates)
+    for item in optional:
         def fits(value):
             return estimate({**payload, item.key: value}) <= limit
 
@@ -109,12 +115,39 @@ def pack_context(
         decisions.append(entry(item, disposition))
 
     text = _json(payload)
-    return PackedContext(text, payload, {
+    report = {
         "limit": limit,
         "estimated_tokens": count_tokens(text, encoder),
         "method": "model_tokenizer" if encoder is not None else "utf8_bytes_upper_bound",
         "items": decisions,
-    })
+    }
+    if balanced:
+        report['allocation'] = 'balanced'
+    return PackedContext(text, payload, report)
+
+
+def _allocate_order(items):
+    """Keep controller inputs first and then give each optional category a turn."""
+    queues = defaultdict(deque)
+    required, duplicates, seen = [], [], set()
+    for item in items:
+        if item.category is None:
+            required.append(item)
+            continue
+        source = json.dumps(item.source, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        identity = item.category, source, _json(item.value)
+        if identity in seen:
+            duplicates.append(item)
+            continue
+        seen.add(identity)
+        queues[item.category].append(item)
+    while queues:
+        for category in tuple(queues):
+            queue = queues[category]
+            required.append(queue.popleft())
+            if not queue:
+                del queues[category]
+    return required, duplicates
 
 
 def compress_history(

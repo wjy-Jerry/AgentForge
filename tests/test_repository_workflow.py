@@ -10,6 +10,7 @@ from harness.repository_patch import ChangeSet, amend, git_patch, workspace_vers
 from harness.repository_profiles import Profile, RepositoryRunRequest
 from harness.repository_sandbox import RepositoryTestResult
 from harness.repository_workflow import RepositoryPlan, run_repository
+from harness.retrievalforge_client import RetrievalForgeBinding
 
 
 def git(root, *args):
@@ -134,6 +135,67 @@ def test_repository_schedulers_produce_same_repair_and_approval(target, tmp_path
         outcomes.append((result['repairs'], result['verification'], (folder / 'change.patch').read_bytes(),
                          [kind for kind, _ in events if kind != 'workflow_backend']))
     assert outcomes[0] == outcomes[1]
+
+
+def test_repair_admission_keeps_hard_limits_and_reports_conservative_stop(target, tmp_path, record_property):
+    _, profile = target
+    profile = profile.model_copy(update={'workflow_backend': 'native', 'wall_time_seconds': 22})
+    request = RepositoryRunRequest(task='repair-admission', engine='adaptive')
+    arms = {}
+    for name, changes in [('repair-off', {'repair_limit': 0}), ('fixed', {}),
+                          ('budgeted', {'repair_admission': 'budgeted'}),
+                          ('balanced-context', {'context_allocation': 'balanced'})]:
+        model, events = ScriptedModel(), []
+        selected = profile.model_copy(update=changes)
+        result = run_repository(request, selected, tmp_path / name, lambda kind, data: events.append((kind, data)),
+                                model=model, backend=ScriptedTests())
+        arms[name] = {'accepted': bool(result.get('waiting_approval')), 'reason': result.get('reason'),
+                      'plans': model.plans, 'repairs': result['repairs'],
+                      'estimated_context_units': sum(data['estimated_tokens'] for kind, data in events
+                                                     if kind == 'context_packed'),
+                      'provider_requests': 0}
+    record_property('repair_admission_arms', json.dumps(arms))
+    assert arms['fixed']['accepted'] and arms['balanced-context']['accepted'], arms
+    assert not arms['repair-off']['accepted']
+    assert arms['budgeted']['reason'] == 'insufficient_repair_budget'
+    assert arms['budgeted']['plans'] < arms['fixed']['plans']
+
+
+def test_bound_search_observation_is_refreshed_when_a_previous_step_edits_the_file(target, tmp_path, monkeypatch):
+    _, profile = target
+    binding = RetrievalForgeBinding(base_url='http://127.0.0.1:8080', snapshot='a' * 64, repository='fixture')
+    gathered, events = [], []
+
+    class SearchFixture:
+        def __init__(self, binding):
+            pass
+
+        def search(self, repo, query, limit, *, remaining):
+            return [repo.read('pkg/helpers.py')]
+
+        def close(self):
+            pass
+
+    class Observer(ScriptedModel):
+        def generate_json(self, **kwargs):
+            context = json.loads(kwargs['user'])
+            result = super().generate_json(**kwargs)
+            if kwargs['schema'] is RepositoryPlan:
+                result['reads'] = [{'name': 'search', 'argument': 'value'}]
+            else:
+                gathered.append((context['step']['id'], context.get('tool_0', [])))
+            return result
+
+    monkeypatch.setattr('harness.repository_workflow.BoundRetrievalClient', SearchFixture)
+    selected = profile.model_copy(update={'workflow_backend': 'native', 'retrievalforge': binding,
+                                          'context_mode': 'legacy'})
+    request = RepositoryRunRequest(task='candidate-observation', engine='parallel')
+    result = run_repository(request, selected, tmp_path / 'candidate-run', lambda kind, data: events.append((kind, data)),
+                            model=Observer(), backend=ScriptedTests())
+    assert result['waiting_approval']
+    assert gathered[0][0] == 'helper' and gathered[0][1][0]['path'] == 'pkg/helpers.py'
+    assert gathered[1][0] == 'api' and all(row['path'] != 'pkg/helpers.py' for row in gathered[1][1])
+    assert any(kind == 'external_retrieval' and data.get('reason') == 'candidate_overlay' for kind, data in events)
 
 
 def test_auto_failure_escalation_and_rejection(target, tmp_path):

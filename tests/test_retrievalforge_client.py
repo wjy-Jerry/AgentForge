@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from harness.retrievalforge_client import EvidenceUnavailable, RetrievalForgeBinding, retrieve_bound
+from harness.retrievalforge_client import BoundRetrievalClient, EvidenceUnavailable, RetrievalForgeBinding, retrieve_bound
 
 
 class PinnedRepo:
@@ -41,6 +41,7 @@ def test_loopback_snapshot_scope_and_locally_anchored_evidence():
     transport = httpx.MockTransport(handler)
     hits = retrieve_bound(binding, repo, 'current()', 2, 3, transport=transport)
     assert len(hits) == 1 and hits[0]['text'] == repo.text and hits[0]['snapshot'] == binding.snapshot
+    assert hits[0]['code_digest'] == repo.digest and hits[0]['retrieval_backend'] == 'retrievalforge:hybrid'
     assert sent == ['GET', 'POST']
     lib['revision'] = '1.2.4'
     with pytest.raises(EvidenceUnavailable):
@@ -51,6 +52,33 @@ def test_loopback_snapshot_scope_and_locally_anchored_evidence():
         retrieve_bound(binding, repo, 'current()', 2, 3, transport=transport)
     with pytest.raises(EvidenceUnavailable):
         retrieve_bound(binding, repo, 'current()', 2, 0, transport=transport)
+
+
+def test_manifest_only_retries_connection_and_pool_reuses_verified_scope():
+    binding = RetrievalForgeBinding(base_url='http://127.0.0.1:18000', snapshot='b' * 64, repository='project')
+    repo = PinnedRepo()
+    methods = []
+
+    def handler(request):
+        methods.append(request.method)
+        if len(methods) == 1:
+            raise httpx.ConnectError('first connection refused', request=request)
+        if request.method == 'GET':
+            return httpx.Response(200, json={'id': binding.snapshot, 'sources': [
+                {'identity': {'kind': 'repository', 'name': 'project', 'revision': repo.commit}, 'files': {}}]})
+        if len(methods) == 3:
+            return httpx.Response(200, json={'snapshot_id': binding.snapshot, 'results': []})
+        return httpx.Response(429)
+
+    client = BoundRetrievalClient(binding, transport=httpx.MockTransport(handler))
+    try:
+        assert not client.search(repo, 'first', 2, remaining=4)
+        with pytest.raises(EvidenceUnavailable) as busy:
+            client.search(repo, 'second', 2, remaining=4)
+        assert busy.value.reason == 'busy'
+        assert methods == ['GET', 'GET', 'POST', 'POST']
+    finally:
+        client.close()
 
 
 @pytest.mark.parametrize('endpoint', ['http://localhost:8000', 'https://127.0.0.1:8000',

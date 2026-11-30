@@ -44,6 +44,20 @@ def test_injected_tokenizer_counts_complete_user_payload():
     assert count_tokens(selected.text, encoder) <= 19 < count_tokens(selected.text)
 
 
+def test_balanced_retains_distinct_categories_and_deduplicates_only_same_provenance():
+    evidence = {"path": "repo.py", "commit": "old"}
+    required = ContextItem("task", "a", pinned=True)
+    rows = [required, ContextItem("a", "same", 100, evidence, category='source'),
+            ContextItem("dup", "same", 98, evidence, category='source'),
+            ContextItem("other", "same", 96, {**evidence, "commit": "new"}, category='source'),
+            ContextItem("feedback", "one", 50, category='history')]
+    selected = pack_context(rows, 55, balanced=True)
+    assert list(selected.payload) == ["task", "a", "feedback", "other"]
+    assert selected.report['estimated_tokens'] <= 55
+    assert {entry['key'] for entry in selected.report['items'] if entry['disposition'] == 'duplicate'} == {'dup'}
+    assert pack_context(rows, 43, balanced=True).payload == {'task': 'a', 'a': 'same', 'feedback': 'one'}
+
+
 def test_extractive_history_keeps_recent_and_groups_older_failures():
     old = {"kind": "repair", "external": [{"check": "title"}], "test_summary": "secret" * 1_000,
            "patch_error": "target mismatch"}

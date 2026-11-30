@@ -200,7 +200,8 @@ def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_p
     assert len([row for kind, row in events if kind == "repository_candidate"]) == 1
 
 
-def test_repository_agent_consumes_same_commit_experience(target, tmp_path):
+@pytest.mark.parametrize("policy", ["on", "auto"])
+def test_repository_agent_consumes_same_commit_experience(target, tmp_path, policy):
     from harness.experience import ExperienceStore, MemoryDraft, memory_namespace
     from harness.experience_policy import CROSS_FILE, ExperienceSession
 
@@ -223,14 +224,20 @@ def test_repository_agent_consumes_same_commit_experience(target, tmp_path):
             return super().generate_json(**kwargs)
 
     events = []
-    request = RepositoryRunRequest(task="target", engine="adaptive", memory_enabled=True)
+    request = RepositoryRunRequest(task="target", engine="adaptive", memory_policy=policy)
     result = run_repository(request, profile, tmp_path / "run", lambda kind, row: events.append((kind, row)),
                             backend=ScriptedTests(), model=ObservingModel(), memory=session)
     assert result["waiting_approval"]
     assert any(key.startswith("memory_") for key in records[0])
     assert any(item["source_run"] == "prior-run"
                for kind, row in events if kind == "memory_retrieval" for item in row["candidates"])
-    assert memory.usage(namespace)
+    uses = memory.usage(namespace)
+    assert uses
+    if policy == "auto":
+        assert not any(key.startswith("memory_") for key in records[1])
+        assert [row["reason"] for kind, row in events if kind == "memory_auto_gate"] == [
+            "budget_available", "repair_evidence_preferred",
+        ]
 
 
 def test_focused_workflow_records_duplicate_read_and_stops_no_progress(target, tmp_path):

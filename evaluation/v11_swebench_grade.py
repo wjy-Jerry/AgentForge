@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import runpy
+from importlib.metadata import version
 from unittest.mock import patch
 
 
 def main():
     # The official harness retains its image, test script, results parser and grading rules.
+    if version("swebench") != "4.1.0":
+        raise RuntimeError("This evaluation wrapper requires swebench 4.1.0.")
     from docker.models.containers import ContainerCollection
 
     create = ContainerCollection.create

@@ -29,6 +29,8 @@ def generate(source, problem, primary, output):
         raise ValueError("Keep prediction output outside the repositories and the primary study.")
     if _git("status", "--porcelain"):
         raise ValueError("Commit the evaluation code before running a prediction.")
+    if not (primary / "provider-budget.sqlite").is_file():
+        raise ValueError("An existing primary provider ledger is required.")
     problem_bytes = problem.read_bytes()
     if digest(problem_bytes) != PROBLEM_DIGEST:
         raise ValueError("Provide the selected official task's three-field problem export.")
@@ -49,6 +51,8 @@ def generate(source, problem, primary, output):
         excerpt = repo.read(hit["path"], start=max(1, hit["start"] - 4), limit=95)
         items.append(ContextItem(f"source_{index}", excerpt, priority=100 - index))
     context = pack_context(items, LIMITS["context_token_limit"])
+    if settings.openai_api_key in context.text:
+        raise ValueError("A provider credential was present in the prediction context.")
     with ExperimentStore(primary, manifest):
         budget = ProviderBudget(primary / "provider-budget.sqlite", **BUDGET)
         budget.recover_interrupted()
@@ -79,7 +83,7 @@ def generate(source, problem, primary, output):
             )
             profile = SimpleNamespace(write_roots=("src/flask",), allow_create=False, allow_delete=False)
             patch = git_patch(snapshot, amend(snapshot, COMMIT, {}, proposal, profile))
-            if not patch or len(patch.encode()) > 16000:
+            if not patch or len(patch.encode()) > 16000 or settings.openai_api_key in patch:
                 raise ValueError("Prediction size outside the evaluation scope.")
             prediction = {"instance_id": INSTANCE, "model_name_or_path": "agentforge-v11-one-shot", "model_patch": patch}
             _atomic(output / "predictions.jsonl", json.dumps(prediction) + "\n")

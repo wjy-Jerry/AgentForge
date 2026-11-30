@@ -15,6 +15,13 @@ from harness.repository import is_source_path, validate_repository_path
 MAX_FILE = 192_000
 
 
+class PatchAnchorError(ValueError):
+    def __init__(self, message, reason, path=None):
+        super().__init__(message)
+        self.reason = reason
+        self.path = path
+
+
 class Edit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     path: str = Field(min_length=1, max_length=230)
@@ -59,7 +66,7 @@ def content_at(base: Path, path: str, changes: dict[str, str | None]) -> str | N
 
 def amend(base: Path, commit: str, changes: dict[str, str | None], proposal: ChangeSet, profile):
     if proposal.workspace_version != workspace_version(commit, changes):
-        raise ValueError("The edit targets a stale workspace version.")
+        raise PatchAnchorError("The edit targets a stale workspace version.", "stale_workspace")
     revised = dict(changes)
     for edit in proposal.edits:
         assert_editable(edit.path, profile.write_roots)
@@ -72,8 +79,11 @@ def amend(base: Path, commit: str, changes: dict[str, str | None], proposal: Cha
         ):
             raise ValueError("File edit conflicts with a case-insensitive path.")
         if edit.operation == "replace":
-            if current is None or not edit.old or current.count(edit.old) != 1 or edit.old == edit.new:
-                raise ValueError("Replacement requires exactly one matching, changed excerpt.")
+            occurrences = current.count(edit.old) if current is not None and edit.old else 0
+            if occurrences != 1 or edit.old == edit.new:
+                reason = ("missing_anchor" if occurrences == 0 else "ambiguous_anchor" if occurrences > 1
+                          else "unchanged_replacement")
+                raise PatchAnchorError("Replacement requires exactly one matching, changed excerpt.", reason, edit.path)
             after = current.replace(edit.old, edit.new, 1)
         elif edit.operation == "create":
             if not profile.allow_create or current is not None or edit.old or not edit.new:

@@ -22,9 +22,10 @@ from harness.context_budget import ContextItem, compress_history, pack_context, 
 from harness.model_gateway import MeteredAdapter
 from harness.repository import Repository
 from harness.repository_context import (
-    FOCUSED_CONTEXT_LIMIT, compact_map, compact_observation, experience_topics, relevant_memory, select_auto_memory,
+    FOCUSED_CONTEXT_LIMIT, compact_map, compact_observation, experience_topics, memory_fits, relevant_memory,
+    select_auto_memory,
 )
-from harness.repository_patch import ChangeSet, amend, assert_editable, git_patch, workspace_version
+from harness.repository_patch import ChangeSet, PatchAnchorError, amend, assert_editable, git_patch, workspace_version
 from harness.repository_profiles import Profile, RepositoryRunRequest
 from harness.routing import RouteAdvice, eligible, rule
 from harness.sandbox import RunCancelled
@@ -216,8 +217,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                 reason = "no_matching_procedure"
             else:
                 current = pack_context(items, limit, encoder=encoder)
-                crowded = (current.report["estimated_tokens"] + 256 > limit or any(
-                    item["disposition"] != "included" for item in current.report["items"]))
+                crowded = not memory_fits(current)
                 reason = "context_pressure" if crowded else "budget_available"
                 if not crowded:
                     memories = select_auto_memory(memory.recall(issue, "planning", emit), issue)
@@ -262,6 +262,10 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             guard()
         except (RunCancelled, TimeoutError):
             raise
+        except PatchAnchorError as error:
+            detail = {"error": "ValueError", "anchor_reason": error.reason, "path": error.path}
+            emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, **detail})
+            return detail
         except (ValueError, OSError, SyntaxError) as error:
             emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, "error": type(error).__name__})
             return {"error": type(error).__name__}
@@ -471,6 +475,12 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             return fail("unplanned_edit_path")
         changed = run_tool("apply_patch", lambda: amend(base, repo.commit, state["changes"], suggestion, profile))
         if "error" in changed:
+            if (profile.repair_edit_in_place and "anchor_reason" in changed
+                    and state["strategy"] in {"adaptive", "parallel"} and state["repairs"] < profile.repair_limit):
+                feedback = {"reason": changed["anchor_reason"], "path": changed["path"],
+                            "detail": "No edits were applied. Use the current version and an exact unique source excerpt."}
+                emit("repository_diagnostic", {"kind": "patch_anchor_retry", "step": step.id, **feedback})
+                return advance("edit", scope_feedback=feedback, repairs=state["repairs"] + 1)
             return fail("patch_" + changed["error"])
         if focused and changed == state["changes"]:
             return advance("failed", reason="patch_no_progress")
@@ -576,7 +586,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             return advance("plan", history=previous, strategy="adaptive", changes={}, reads=[],
                            routes=[*state["routes"], decision])
         if strategy in {"adaptive", "parallel"} and state["repairs"] < profile.repair_limit:
-            return advance("plan", history=previous, repairs=state["repairs"] + 1, refresh=True)
+            return advance("plan", history=previous, repairs=state["repairs"] + 1, refresh=True, scope_feedback=None)
         return advance("failed", history=previous, reason=reason)
 
     operations = {"plan": plan, "edit": edit, "verify": verify, "review": review}

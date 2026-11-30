@@ -55,6 +55,7 @@ class Profile(BaseModel):
     memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
     memory_context_limit: int = Field(default=1200, ge=128, le=4000)
     repair_limit: int = Field(default=2, ge=0, le=4)
+    repair_edit_in_place: bool = False
     tool_call_limit: int = Field(default=24, ge=4, le=80)
 
     def revision(self) -> str:
@@ -63,6 +64,8 @@ class Profile(BaseModel):
             exclude.update(("memory_namespace", "memory_context_limit"))
         if self.context_mode == "focused":
             exclude.add("context_mode")
+        if not self.repair_edit_in_place:
+            exclude.add("repair_edit_in_place")
         return hashlib.sha256(self.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 

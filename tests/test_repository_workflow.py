@@ -170,6 +170,36 @@ def test_out_of_plan_edits_are_rejected_before_atomic_same_step_retry(target, tm
     assert "return -100" not in (tmp_path / "run/draft.patch").read_text()
 
 
+def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_path):
+    _, profile = target
+    events = []
+
+    class FailedAnchor(ScriptedModel):
+        def generate_json(self, **kwargs):
+            data = super().generate_json(**kwargs)
+            if kwargs["schema"] is ChangeSet:
+                context = json.loads(kwargs["user"])
+                edit = data["edits"][0]
+                if edit["path"] == "pkg/helpers.py":
+                    edit["new"] = "return 2"
+                elif not context.get("previous_edit_rejection"):
+                    edit["old"] = "return missing_anchor"
+                else:
+                    assert context["previous_edit_rejection"]["reason"] == "missing_anchor"
+                    assert context["previous_edit_rejection"]["path"] == "pkg/api.py"
+                    edit["new"] = "return value() * 2"
+            return data
+
+    model = FailedAnchor()
+    run = run_repository(RepositoryRunRequest(task="anchor", engine="adaptive"),
+                         profile.model_copy(update={"repair_edit_in_place": True, "repair_limit": 1}),
+                         tmp_path / "run", lambda kind, row: events.append((kind, row)),
+                         model=model, backend=ScriptedTests())
+    assert model.plans == 1 and run["repairs"] == 1 and run["waiting_approval"]
+    assert [row["step"] for kind, row in events if kind == "repository_change"] == ["helper", "api"]
+    assert len([row for kind, row in events if kind == "repository_candidate"]) == 1
+
+
 def test_repository_agent_consumes_same_commit_experience(target, tmp_path):
     from harness.experience import ExperienceStore, MemoryDraft, memory_namespace
     from harness.experience_policy import CROSS_FILE, ExperienceSession

@@ -86,11 +86,12 @@ def _load_agent(workspace: Path):
 
 
 class TypedModel:
-    def __init__(self, adapter, profile, emit, format_error):
+    def __init__(self, adapter, profile, emit, format_error, *, compact_history=False):
         self.adapter = adapter
         self.profile = profile
         self.emit = emit
         self.format_error = format_error
+        self.compact_history = compact_history
 
     @staticmethod
     def format_message(**kwargs):
@@ -119,14 +120,30 @@ class TypedModel:
         encoder = token_counter_for_model(getattr(settings, "code_model", None))
         items = [ContextItem("task", messages[1]["content"], pinned=True),
                  ContextItem("write_roots", self.profile.write_roots, pinned=True)]
-        # Maintain mini's linear action/observation history. Older optional
-        # observations may be dropped whole at the same input context limit.
-        for offset, item in enumerate(reversed(messages[2:]), start=1):
-            items.append(ContextItem(f"prior_{len(messages) - offset}", item["content"],
-                                     priority=100 - offset, source=item["role"]))
+        seen = set()
+        for index in range(len(messages) - 1, 1, -1):
+            item = messages[index]
+            content = item["content"]
+            if self.compact_history:
+                actions = item.get("extra", {}).get("actions")
+                if item["role"] == "assistant" and actions:
+                    # Repository reads, not copies of proposed replacements, are the source of truth.
+                    content = [{"kind": "edit", "paths": [edit["path"] for edit in action["edits"]]}
+                               if action["kind"] == "edit" else action for action in actions]
+                elif item["role"] == "user":
+                    try:
+                        content = json.loads(content)
+                    except json.JSONDecodeError:
+                        pass  # Upstream format error guidance is plain text.
+                    if item["content"] in seen:
+                        continue
+                    seen.add(item["content"])
+            items.append(ContextItem(f"prior_{index}", content,
+                                     priority=100 - (len(messages) - index), source=item["role"]))
         packed = pack_context(items, self.profile.context_token_limit, encoder=encoder)
         self.check_secret(packed.text)
-        self.emit("context_packed", {**packed.report, "stage": "external_step", "agent_id": "mini-swe-agent"})
+        self.emit("context_packed", {**packed.report, "stage": "external_step", "agent_id": "mini-swe-agent",
+                                     "history_mode": "compact" if self.compact_history else "legacy"})
         response = self.adapter.generate_json(system=messages[0]["content"], user=packed.text, schema=Decision,
                                               metadata={"node_id": "code", "purpose": "external_step"})
         self.check_secret(response.model_dump_json())
@@ -271,7 +288,8 @@ class TypedEnvironment:
         return output
 
 
-def run_external(task, workspace: Path, emit, budget, run_id, backend, *, limits=None, model=None):
+def run_external(task, workspace: Path, emit, budget, run_id, backend, *, limits=None, model=None,
+                 compact_history=False):
     started = time.perf_counter()
     workspace = workspace.resolve()
     if task.profile is None or task.holdout is None:
@@ -304,7 +322,7 @@ def run_external(task, workspace: Path, emit, budget, run_id, backend, *, limits
 
     if model is None:
         adapter.ledger.emit = track
-    safe_model = TypedModel(adapter, profile, emit, format_error)
+    safe_model = TypedModel(adapter, profile, emit, format_error, compact_history=compact_history)
     repo = Repository(source, profile.commit)
     base = repo.snapshot(workspace / "snapshot")
     env = TypedEnvironment(repo, base, workspace, profile, backend, emit, submitted, deadline)

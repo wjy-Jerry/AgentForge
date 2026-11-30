@@ -151,6 +151,7 @@ class ProviderLedger:
                 if self.global_budget is not None:
                     self.emit("provider_budget_denied", {
                         "reason": error.reason or "run_budget_limit", "next_ordinal": len(self.calls) + 1,
+                        **getattr(error, "reservation", {}),
                     })
                 raise
             if ticket is not None and self.deadline is not None:

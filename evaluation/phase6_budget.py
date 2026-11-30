@@ -14,8 +14,9 @@ from harness.model_gateway import ModelBudgetExceeded
 
 
 class ExperimentBudgetExceeded(ModelBudgetExceeded):
-    def __init__(self, reason: str):
+    def __init__(self, reason: str, **reservation):
         super().__init__(f"Experiment provider admission denied ({reason}).", reason=reason)
+        self.reservation = reservation
 
 
 class ProviderBudget:
@@ -99,13 +100,17 @@ class ProviderBudget:
                 reason = "global_call_limit" if allocated >= self.max_calls else "global_token_limit"
                 db.execute("UPDATE limits SET stop_reason=? WHERE id=1", (reason,))
                 db.commit()
+                if reason == "global_token_limit":
+                    raise ExperimentBudgetExceeded(reason, remaining_tokens=self.max_tokens - spent,
+                                                   input_bound=input_bound, output_bound=output_bound)
                 raise ExperimentBudgetExceeded(reason)
             if run_token_limit is not None:
                 spent_in_run = db.execute(
                     "SELECT coalesce(sum(charge),0) FROM reservations WHERE run_id=?", (run_id,)
                 ).fetchone()[0]
                 if spent_in_run + charge > run_token_limit:
-                    raise ExperimentBudgetExceeded("run_token_limit")
+                    raise ExperimentBudgetExceeded("run_token_limit", remaining_tokens=run_token_limit - spent_in_run,
+                                                   input_bound=input_bound, output_bound=output_bound)
             ticket = db.execute("""
                 INSERT INTO reservations(run_id,input_bound,output_bound,charge,outcome)
                 VALUES (?,?,?,?, 'in_flight')

@@ -54,10 +54,15 @@ def test_budget_crosses_model_ledgers_and_survives_restart(tmp_path):
 ])
 def test_reserves_input_and_output_before_provider_dispatch(tmp_path, total, local, reason):
     budget = ProviderBudget(tmp_path / "budget.sqlite", max_tokens=total, max_output_tokens=64)
-    received = []
+    received, events = [], []
     with pytest.raises(ExperimentBudgetExceeded, match=reason):
-        ledger(budget, "first", local_tokens=local).invoke(lambda **kw: used(received, **kw), **request("汉" * 150))
+        ledger(budget, "first", local_tokens=local, emit=lambda *event: events.append(event)).invoke(
+            lambda **kw: used(received, **kw), **request("汉" * 150))
     assert not received and budget.summary()["requests_attempted"] == 0
+    kind, diagnostic = events[-1]
+    assert kind == "provider_budget_denied" and diagnostic["reason"] == reason
+    assert diagnostic["remaining_tokens"] == 800 and diagnostic["output_bound"] == 64
+    assert diagnostic["input_bound"] + diagnostic["output_bound"] > diagnostic["remaining_tokens"]
 
 
 def test_uncertain_usage_keeps_charge_and_report_distinguishes_unknown_from_zero(tmp_path):

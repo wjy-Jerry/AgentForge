@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from evaluation.phase8_external import Decision, run_external
+from evaluation.phase8_external import Decision, TypedModel, run_external
 from harness.repository_profiles import Profile
 from harness.repository_sandbox import RepositoryTestResult
 
@@ -25,7 +25,8 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], env=os.environ | env).decode().strip()
 
 
-def test_official_miniloop_uses_typed_edits_and_separate_holdout(tmp_path):
+@pytest.mark.parametrize("compact_history", [False, True])
+def test_official_miniloop_uses_typed_edits_and_separate_holdout(tmp_path, compact_history):
     if not find_spec("minisweagent"):
         pytest.skip("Optional core is installed separately.")
     repo = tmp_path / "repo"
@@ -79,7 +80,8 @@ def test_official_miniloop_uses_typed_edits_and_separate_holdout(tmp_path):
 
     events = []
     result = run_external(SimpleNamespace(profile=profile, holdout=holdout), tmp_path / "run",
-                          lambda kind, data: events.append((kind, data)), None, "fixture", Backend(), model=Adapter())
+                          lambda kind, data: events.append((kind, data)), None, "fixture", Backend(), model=Adapter(),
+                          compact_history=compact_history)
     assert result["status"] == "succeeded", result
     assert result["waiting_approval"] and result["metrics"]["independent_passed"] == 1
     assert order == [None, feedback, None, feedback, holdout]
@@ -87,3 +89,29 @@ def test_official_miniloop_uses_typed_edits_and_separate_holdout(tmp_path):
     assert (tmp_path / "run" / "draft.patch").is_file()
     assert not (tmp_path / "run" / "application.patch").exists()
     assert events[0][1]["core"] == "mini-swe-agent"
+
+
+def test_compact_history_keeps_latest_source_without_replaying_full_edit():
+    original = 'def value():\n    return "original"\n'
+    edit = {"kind": "edit", "edits": [{"path": "pkg/app.py", "operation": "replace",
+                                      "old": original, "new": original * 60}]}
+    observation = json.dumps({"path": "pkg/app.py", "text": original})
+    messages = [{"role": "system", "content": "policy"}, {"role": "user", "content": "request"},
+                {"role": "user", "content": observation},
+                {"role": "assistant", "content": json.dumps([edit]), "extra": {"actions": [edit]}},
+                {"role": "user", "content": observation}]
+    submitted = []
+
+    def generate(**kwargs):
+        submitted.append(kwargs["user"])
+        return Decision.model_validate({"actions": [{"kind": "submit"}]})
+
+    profile = SimpleNamespace(write_roots=("pkg",), context_token_limit=11000)
+    for compact in (False, True):
+        TypedModel(SimpleNamespace(generate_json=generate), profile, lambda *_: None, ValueError,
+                   compact_history=compact).query(messages)
+    payload = json.loads(submitted[1])
+    assert "prior_2" not in payload
+    assert payload["prior_3"] == [{"kind": "edit", "paths": ["pkg/app.py"]}]
+    assert payload["prior_4"]["text"] == original
+    assert len(submitted[1].encode()) < len(submitted[0].encode()) / 4

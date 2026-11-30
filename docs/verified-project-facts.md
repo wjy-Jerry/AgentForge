@@ -1,0 +1,14 @@
+# Verified project facts
+
+- AgentForge provides an offline FastAPI/React application fixture and a separately configured repository workflow. The fixture demo performed one repair, passed all three independent checks, paused approval, and resumed under a different worker before ZIP delivery. It made zero model requests.
+- The repository workflow reads a pinned Git object and makes disposable copies. It applies typed, versioned text edits and runs the repository suite and separate independent tests in Docker. Phase 5 recorded two real-model candidates that independently passed and were held for approval.
+- Every online attempt in the Phase 8 study uses the same pre-send provider budget and response usage accounting. Pricing remains unconfigured.
+- The five Phase 8 live cells consumed 16 requests and 45,564 combined tokens. The focused cross-file pair passed the same 4/4 blind checks as legacy, with 6,856 versus 9,216 provider input tokens and four versus three requests.
+- The official mini-swe-agent 2.4.6 loop loaded and issued metered calls in both external cells. Both stopped at the same per-task reservation gate without a blind-graded candidate.
+- Final Windows regression passed 223 tests with five skips. WSL passed 16 targeted checks that cover all skipped Windows cases. The production React build passed.
+- Long-term memory is opt-in and scoped by namespace and exact Git commit. Phase 7 froze five independently sourced memories. On two real paired tasks, FTS5 completed one of two with 11 model requests and memory-off completed both with seven. The official LangGraph Store arm completed one extra task. Memory remains disabled by default.
+- Phase 6 recorded 11/19 completed formal live cells and two blind requirement failures despite public test passes. Its optimized and baseline counts apply only to the stated task conditions.
+- Official LangGraph and its SQLite Store are production dependencies. The optional mini-swe-agent package provides the external evaluation loop. Open-source code reviewed as an architecture reference is not represented as imported runtime code.
+- All benchmark terms refer to custom fixtures or pinned public tasks unless the protocol explicitly names an official benchmark. This release reports no official SWE-bench result.
+
+The [final integration report](phase8-release.md) links the reproducibility protocol, final paired results, and test scope. Corresponding raw manifests, traces, and JUnit files are preserved in the release evidence.

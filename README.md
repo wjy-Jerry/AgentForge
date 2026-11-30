@@ -48,7 +48,7 @@ flowchart LR
     Docker --> Graph
     Graph --> Gate[Independent acceptance and approval]
     Gate --> Output[Diff or application ZIP]
-    Graph <-. optional .-> Memory[Scoped experience store]
+    Graph -.->|optional| Memory[Scoped experience store]
     API --> Trace[Run events and evaluation exports]
 ```
 

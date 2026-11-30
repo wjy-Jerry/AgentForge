@@ -58,7 +58,9 @@ def _failing_test_paths(failures, paths):
     for failure in failures[:16]:
         if not isinstance(failure, str) or "::" not in failure:
             continue
-        test = failure[:256].split("::", 1)[0].replace("\\", "/")
+        classname, name = failure[:256].split("::", 1)
+        # Collection errors may have an empty JUnit classname and a module name.
+        test = (classname or name).replace("\\", "/")
         if test in paths:
             result[test] = None
             continue

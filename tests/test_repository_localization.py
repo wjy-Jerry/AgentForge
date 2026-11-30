@@ -61,9 +61,10 @@ def test_exact_issue_paths_symbols_and_imported_files_have_distinct_receipts(rep
     assert len(ranked[0]["digest"]) == 64 and [row["rank"] for row in ranked] == list(range(1, len(ranked) + 1))
 
 
-def test_test_ids_point_to_source_imports_and_ignore_outside_frames(repository):
+@pytest.mark.parametrize("failure", ["tests.test_public.TestFixture::test_aggregate", "::tests.test_public"])
+def test_test_ids_point_to_source_imports_and_ignore_outside_frames(repository, failure):
     public = {
-        "failures": ["tests.test_public.TestFixture::test_aggregate"],
+        "failures": [failure],
         "diagnostic": "src/sample/api.py:9999: in hallucinated\n"
         'File "/private/src/sample/api.py", line 1, in secret\n',
     }

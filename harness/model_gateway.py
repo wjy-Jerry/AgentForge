@@ -232,6 +232,15 @@ class MeteredAdapter(OpenAIAdapter):
     def _request(self, method, **kwargs):
         return self.ledger.invoke(method, **kwargs)
 
+    def user_content_allowance(self, system, schema, metadata):
+        budget = self.ledger.global_budget
+        if budget is None or not self._use_chat_completions:
+            return None
+        code_limit = self.settings.code_max_output_tokens if metadata.get("node_id") == "code" else None
+        empty_request = self._chat_json_request(self._model_for(metadata), system, "", schema, code_limit)
+        return budget.user_content_allowance(empty_request, run_id=self.ledger.global_run_id,
+                                             run_token_limit=self.ledger.token_limit)
+
     def _validation_error_summary(self, exc):
         if self.ledger.global_budget is not None:
             self.ledger.emit("model_response_invalid", {

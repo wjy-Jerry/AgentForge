@@ -65,6 +65,22 @@ def test_reserves_input_and_output_before_provider_dispatch(tmp_path, total, loc
     assert diagnostic["input_bound"] + diagnostic["output_bound"] > diagnostic["remaining_tokens"]
 
 
+def test_advisory_space_counts_json_escape_bytes_and_preserves_authoritative_reservation(tmp_path):
+    import json
+
+    budget = ProviderBudget(tmp_path / "budget.sqlite", max_tokens=3000, max_output_tokens=64)
+    content = 'A\\B\n"汉"'
+    encoded = len(json.dumps(content, ensure_ascii=False).encode()) - 2
+    _, baseline, output = budget._prepare(request(""))
+    cap = baseline + output + encoded
+    assert budget.user_content_allowance(request(""), run_id="first", run_token_limit=cap) == encoded
+    with pytest.raises(ExperimentBudgetExceeded):
+        budget.reserve(request(content + "!"), run_id="first", run_token_limit=cap)
+    ticket, sent = budget.reserve(request(content), run_id="first", run_token_limit=cap)
+    assert sent["max_tokens"] == output
+    assert budget.records()[0]["id"] == ticket and budget.records()[0]["charge"] == cap
+
+
 def test_uncertain_usage_keeps_charge_and_report_distinguishes_unknown_from_zero(tmp_path):
     budget = ProviderBudget(tmp_path / "budget.sqlite", max_tokens=1000, max_output_tokens=64)
     ledger(budget, "first").invoke(lambda **_: SimpleNamespace(), **request())

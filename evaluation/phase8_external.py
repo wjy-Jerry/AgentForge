@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from evaluation.phase6 import _grade_candidate, _normalized_score
-from harness.context_budget import ContextItem, pack_context, token_counter_for_model
+from harness.context_budget import ContextBudgetExceeded, ContextItem, count_tokens, pack_context, token_counter_for_model
 from harness.repository import Repository, validate_repository_path
 from harness.repository_patch import ChangeSet, Edit, amend, content_at, git_patch, workspace_version
 from harness.repository_profiles import Profile
@@ -86,12 +86,13 @@ def _load_agent(workspace: Path):
 
 
 class TypedModel:
-    def __init__(self, adapter, profile, emit, format_error, *, compact_history=False):
+    def __init__(self, adapter, profile, emit, format_error, *, compact_history=False, budget_aware=False):
         self.adapter = adapter
         self.profile = profile
         self.emit = emit
         self.format_error = format_error
         self.compact_history = compact_history
+        self.budget_aware = budget_aware
 
     @staticmethod
     def format_message(**kwargs):
@@ -141,11 +142,31 @@ class TypedModel:
             items.append(ContextItem(f"prior_{index}", content,
                                      priority=100 - (len(messages) - index), source=item["role"]))
         packed = pack_context(items, self.profile.context_token_limit, encoder=encoder)
+        system = messages[0]["content"]
+        metadata = {"node_id": "code", "purpose": "external_step"}
+        if self.budget_aware:
+            allowance = self.adapter.user_content_allowance(system, Decision, metadata)
+
+            def wire_bytes(value):
+                return len(json.dumps(value, ensure_ascii=False).encode()) - 2
+
+            if allowance is not None and 0 < allowance < wire_bytes(packed.text):
+                before = wire_bytes(packed.text)
+                try:
+                    candidate = pack_context(items, min(allowance, self.profile.context_token_limit), encoder=wire_bytes)
+                    if any(item["disposition"] == "included" for item in candidate.report["items"]):
+                        self.emit("external_context_refit", {"before": before, "after": wire_bytes(candidate.text),
+                                                             "allowance": allowance})
+                        candidate.report.update(limit=packed.report["limit"], method=packed.report["method"],
+                                                estimated_tokens=count_tokens(candidate.text, encoder))
+                        packed = candidate
+                except ContextBudgetExceeded:
+                    # Submit the ordinary request to the ledger for its durable admission decision.
+                    pass
         self.check_secret(packed.text)
         self.emit("context_packed", {**packed.report, "stage": "external_step", "agent_id": "mini-swe-agent",
                                      "history_mode": "compact" if self.compact_history else "legacy"})
-        response = self.adapter.generate_json(system=messages[0]["content"], user=packed.text, schema=Decision,
-                                              metadata={"node_id": "code", "purpose": "external_step"})
+        response = self.adapter.generate_json(system=system, user=packed.text, schema=Decision, metadata=metadata)
         self.check_secret(response.model_dump_json())
         if any(isinstance(action, Submit) for action in response.actions[:-1]):
             raise self.format_error(
@@ -289,7 +310,7 @@ class TypedEnvironment:
 
 
 def run_external(task, workspace: Path, emit, budget, run_id, backend, *, limits=None, model=None,
-                 compact_history=False):
+                 compact_history=False, budget_aware=False):
     started = time.perf_counter()
     workspace = workspace.resolve()
     if task.profile is None or task.holdout is None:
@@ -322,7 +343,8 @@ def run_external(task, workspace: Path, emit, budget, run_id, backend, *, limits
 
     if model is None:
         adapter.ledger.emit = track
-    safe_model = TypedModel(adapter, profile, emit, format_error, compact_history=compact_history)
+    safe_model = TypedModel(adapter, profile, emit, format_error, compact_history=compact_history,
+                            budget_aware=budget_aware)
     repo = Repository(source, profile.commit)
     base = repo.snapshot(workspace / "snapshot")
     env = TypedEnvironment(repo, base, workspace, profile, backend, emit, submitted, deadline)

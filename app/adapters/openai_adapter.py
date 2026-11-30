@@ -200,15 +200,8 @@ class OpenAIAdapter:
         message = re.sub(r"(?i)bearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", message)
         return f"{exc.__class__.__name__}: {message[:1200]}"
 
-    def _generate_chat_json(
-        self,
-        *,
-        model: str,
-        system: str,
-        user: str,
-        schema: type[SchemaT],
-        max_output_tokens: int | None = None,
-    ) -> SchemaT:
+    @staticmethod
+    def _chat_json_request(model, system, user, schema, max_output_tokens=None):
         schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
         messages = [
             {
@@ -222,16 +215,25 @@ class OpenAIAdapter:
             },
             {"role": "user", "content": user},
         ]
+        request = {"model": model, "messages": messages, "response_format": {"type": "json_object"}}
+        if max_output_tokens is not None:
+            request["max_tokens"] = max_output_tokens
+        return request
+
+    def _generate_chat_json(
+        self,
+        *,
+        model: str,
+        system: str,
+        user: str,
+        schema: type[SchemaT],
+        max_output_tokens: int | None = None,
+    ) -> SchemaT:
+        request = self._chat_json_request(model, system, user, schema, max_output_tokens)
+        messages = request["messages"]
         last_content = ""
         last_error: Exception | None = None
         for attempt in range(2):
-            request: dict[str, Any] = {
-                "model": model,
-                "messages": messages,
-                "response_format": {"type": "json_object"},
-            }
-            if max_output_tokens is not None:
-                request["max_tokens"] = max_output_tokens
             response = self._request(self._client.chat.completions.create, **request)
             last_content = self._chat_content(response)
             try:

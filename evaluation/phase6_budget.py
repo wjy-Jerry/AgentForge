@@ -117,6 +117,19 @@ class ProviderBudget:
             """, (run_id, input_bound, output_bound, charge)).lastrowid
         return ticket, request
 
+    def user_content_allowance(self, empty_request, *, run_id, run_token_limit):
+        """Advisory space for the escaped user string. Actual dispatch still reserves atomically."""
+        _, framing, output = self._prepare(empty_request)
+        with closing(self._connect()) as db:
+            spent, spent_in_run = db.execute("""
+                SELECT coalesce(sum(charge),0), coalesce(sum(CASE WHEN run_id=? THEN charge END),0)
+                FROM reservations
+            """, (run_id,)).fetchone()
+        remaining = self.max_tokens - spent
+        if run_token_limit is not None:
+            remaining = min(remaining, run_token_limit - spent_in_run)
+        return max(0, remaining - framing - output)
+
     def finish(self, ticket, record, error=None):
         """Reconcile measured usage, or retain the reservation when usage is missing."""
         input_tokens, output_tokens = (record.get(key) for key in ("input_tokens", "output_tokens"))

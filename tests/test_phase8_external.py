@@ -115,3 +115,25 @@ def test_compact_history_keeps_latest_source_without_replaying_full_edit():
     assert payload["prior_3"] == [{"kind": "edit", "paths": ["pkg/app.py"]}]
     assert payload["prior_4"]["text"] == original
     assert len(submitted[1].encode()) < len(submitted[0].encode()) / 4
+
+
+def test_budget_aware_history_keeps_current_result_inside_wire_allowance():
+    captured, receipts = [], []
+
+    def generate(**kwargs):
+        captured.append(kwargs["user"])
+        return Decision.model_validate({"actions": [{"kind": "submit"}]})
+
+    adapter = SimpleNamespace(generate_json=generate, user_content_allowance=lambda *_: 220)
+    profile = SimpleNamespace(write_roots=("pkg",), context_token_limit=11000)
+    model = TypedModel(adapter, profile, lambda *row: receipts.append(row), ValueError,
+                       compact_history=True, budget_aware=True)
+    model.query([
+        {"role": "system", "content": "policy"}, {"role": "user", "content": "request"},
+        {"role": "user", "content": json.dumps({"text": "longer prior source\n" * 30})},
+        {"role": "user", "content": json.dumps({"text": "latest source\n"})},
+    ])
+    payload = json.loads(captured[0])
+    assert payload["task"] == "request" and payload["prior_3"]["text"] == "latest source\n"
+    assert "prior_2" not in payload and len(json.dumps(captured[0]).encode()) - 2 <= 220
+    assert receipts[0][0] == "external_context_refit"

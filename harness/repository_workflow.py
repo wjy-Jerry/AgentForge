@@ -596,7 +596,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             return fail("no_changes")
         version = workspace_version(repo.commit, state["changes"])
         verified_versions = state.get("verified_versions", [])
-        if focused and version in verified_versions:
+        deduplicate = focused or profile.candidate_limit > 1
+        if deduplicate and version in verified_versions:
             emit("repository_diagnostic", {"kind": "candidate_no_progress", "workspace_version": version})
             return advance("failed", reason="candidate_no_progress")
         candidate = workspace / ("candidate-" + secrets.token_hex(8))
@@ -629,7 +630,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                                       "workspace_version": version,
                                       "verification": current, "repair": state["repairs"],
                                       **({"branch": state.get("branch", 1)} if profile.candidate_limit > 1 else {})})
-        if focused:
+        if deduplicate:
             state["verified_versions"] = [*verified_versions, version]
         if normal["exit_code"] == 2 and normal["counts"].get("errors", 0):
             return fail("candidate_collection_regression", regressions, normal.get("diagnostic"))

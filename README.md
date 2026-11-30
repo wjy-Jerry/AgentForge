@@ -56,6 +56,7 @@ The controller reads committed Git objects and builds a separate candidate works
 
 ## Measurement and release evidence
 
+- [Advanced repair engine and offline evidence](docs/advanced-repair.md)
 - [Performance and reliability study](docs/v11-performance.md)
 - [Final release report and reproducibility](docs/phase8-release.md)
 - [Verified project facts](docs/verified-project-facts.md)

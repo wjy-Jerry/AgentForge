@@ -1,5 +1,12 @@
 # Verified project facts
 
+## Advanced repair branch
+
+- Fused localization ranked public, pinned source regions with AST, FTS5, explicit paths, traceback frames, and static dependencies. On four prior development tasks, its mean Recall@3 was 0.917, MRR@3 was 1.000, and median query latency was 24.47 ms. Structural AST reached 0.917, 0.875, and 8.16 ms respectively.
+- The Docker reproduction runner distinguishes baseline behavior mismatch, candidate match, import errors, and invalid probes. The controller can try one isolated alternate branch for a complex task under the existing budget and independent verification policy.
+- Two new custom task baselines executed in Docker. The pinned public suites passed 52 checks in `packaging` and 10,583 in `more-itertools`. The separate feedback and held-out suites rejected both original implementations with assertion failures.
+- Official SWE-bench Lite 4.1.0 completed two reference-patch infrastructure controls. The advanced branch generated no official Agent predictions and made zero school provider requests. The [advanced study](advanced-repair.md) separates these checks from the planned live comparisons.
+
 ## Performance branch
 
 - Phase 5–8 historical reports and ledgers contain 109 recorded requests and 372,052 Token. The v1.1 study shared one ledger across custom tasks, mini-swe-agent, and one official-task prediction. It used 36 requests and 92,181 Token and stopped at its request ceiling.

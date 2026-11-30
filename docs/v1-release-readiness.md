@@ -1,6 +1,6 @@
 # AgentForge v1.0 release readiness
 
-The verified stable snapshot is `v1.0.0-rc1` at `65a117c35b1154dff2771fb42a6bb1190b8575f3`. The requested independent public repository and GitHub Release are on hold. The upstream hackathon repository, the current fork, and local historical branches remain available.
+The verified stable snapshot is `v1.0.0-rc1` at `65a117c35b1154dff2771fb42a6bb1190b8575f3`. The independent repository and Release plan was replaced with synchronization to the existing personal fork. The public stable branch points to `0f97434344a9eb3a5927f0adfcf9940395d0a88b`, and the public performance branch points to `3cfd175198539bb117c0a24d559bfac237743d43`. The original snapshots and the original team record are preserved locally. [Verified stable branch](https://github.com/wjy-Jerry/2026CityUDGHackathon/tree/feat/harness-final-integration) · [Verified performance branch](https://github.com/wjy-Jerry/2026CityUDGHackathon/tree/feat/performance-optimization)
 
 ## Public distribution review
 
@@ -9,7 +9,7 @@ The verified stable snapshot is `v1.0.0-rc1` at `65a117c35b1154dff2771fb42a6bb11
 - Visual inspection covered the existing checkpoint and memory screenshots. They show run identifiers, public source revision, and measured counts. The displayed content showed no login details or internal model endpoint. Publication review still needs to cover any additional asset selected for a future release.
 - Third-party dependency and architectural attribution is already recorded. These licenses address the referenced libraries and do not grant distribution rights for the team project itself. [Dependency and contribution boundary](phase8-components.md)
 
-Before creating an independent public repository, record the relevant rights holders' redistribution permission and the selected project license, approve the public attribution and author-metadata treatment, and decide how to publish approved history and evidence without exposing internal configuration. The original development refs can remain local while that decision is resolved.
+The synchronized range starts at an already-public commit on the same fork. All 64 subsequent commits were preserved in order and retained their recorded contributor identities. Four historical documentation blobs required redaction. This changed 33 commit IDs, including descendants. The stable branch then received a README-only attribution commit. A second scan checked 941 objects reachable from the proposed public heads and found zero targeted configuration strings or credential matches. The authenticated owner had push permission. Both remote heads, the original default branch commit, and the new stable README were verified on GitHub. No fork detachment or upstream branch operation was required.
 
 ## Stable materials available locally
 

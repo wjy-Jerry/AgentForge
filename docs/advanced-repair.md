@@ -59,3 +59,7 @@ python -m pytest -q tests/test_repository_workflow.py tests/test_repository_repr
 ```
 
 Keep the prepared schedules and all failures in the raw archive. Without independently replicated gains on the new tasks, the stable recommendation stays at v1.0 and the optimization changes remain experimental.
+
+## Final regression
+
+Windows passed 270 tests with six skips for Docker and symlinks. WSL ran 95 targeted tests with Docker and symlink coverage enabled, including the isolated reproduction and candidate verification paths. The local evidence archive preserves JUnit, official grader logs, task preflights, localization timings, and the public-fork verification record. The advanced branch remains local.

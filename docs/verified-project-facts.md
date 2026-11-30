@@ -6,6 +6,7 @@
 - The Docker reproduction runner distinguishes baseline behavior mismatch, candidate match, import errors, and invalid probes. The controller can try one isolated alternate branch for a complex task under the existing budget and independent verification policy.
 - Two new custom task baselines executed in Docker. The pinned public suites passed 52 checks in `packaging` and 10,583 in `more-itertools`. The separate feedback and held-out suites rejected both original implementations with assertion failures.
 - Official SWE-bench Lite 4.1.0 completed two reference-patch infrastructure controls. The advanced branch generated no official Agent predictions and made zero school provider requests. The [advanced study](advanced-repair.md) separates these checks from the planned live comparisons.
+- Windows passed 270 tests with six skips. WSL passed 95 targeted tests with Docker and symlink coverage enabled.
 
 ## Performance branch
 

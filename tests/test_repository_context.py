@@ -16,9 +16,19 @@ def test_compact_map_keeps_hit_and_static_dependency():
 
 def test_truncation_preserves_line_boundary_and_source_receipt():
     changed = compact_observation({"text": "def named():\n    return 0\n" + "x" * 80,
-                                   "path": "src/api.py", "digest": "pinned"}, text_limit=40)
+                                   "path": "src/api.py", "digest": "pinned", "start": 20,
+                                   "end": 22, "lines": "20-22"}, text_limit=40)
     assert changed["text"] == "def named():\n    return 0"
     assert changed["truncated"] and changed["digest"] == "pinned"
+    assert changed["end"] == 21 and changed["lines"] == "20-21"
+
+
+def test_compact_map_preserves_highest_ranked_hit_under_module_limit():
+    modules = [{"path": f"src/{i}.py", "imports": [], "symbols": []} for i in range(8)]
+    overview = {"commit_sha": "a" * 40, "files": 8, "top_level": {}, "tests": [], "configs": [],
+                "modules": modules, "test_entrypoint": None}
+    result = compact_map(overview, list(reversed(modules)))
+    assert [row["path"] for row in result["modules"]] == [f"src/{i}.py" for i in range(7, 0, -1)]
 
 
 def test_memory_gate_requires_relevant_verified_procedure():

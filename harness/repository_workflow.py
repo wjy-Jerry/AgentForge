@@ -269,8 +269,11 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, **detail})
             return detail
         except (ValueError, OSError, SyntaxError) as error:
-            emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, "error": type(error).__name__})
-            return {"error": type(error).__name__}
+            detail = {"error": type(error).__name__}
+            if name == "apply_patch" and isinstance(error, SyntaxError):
+                detail.update(anchor_reason="invalid_python", path=error.filename, proposed_line=error.lineno)
+            emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, **detail})
+            return detail
         emit("repository_tool_finished", {"ordinal": tool_id, "tool": name,
                                           "duration_ms": round((time.perf_counter() - begin) * 1000)})
         return value
@@ -527,7 +530,16 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             save()
         step_reads = []
         for index, name in enumerate(step.paths):
-            if focused and name in repo.files:
+            rejection = state.get("scope_feedback") or {}
+            retry_path = rejection.get("path") == name and name in repo.files
+            if retry_path:
+                query = f"{step.goal} {issue}"
+                anchor = repo.locate(name, query)
+                planned = next((tool.start_line for tool in proposed.reads if tool.name == "read"
+                                and tool.argument == name and tool.start_line != anchor["start"]), None)
+                start = planned or max(1, anchor["start"] - 16)
+                value = run_tool("read", lambda: _edited_excerpt(repo, name, state["changes"], start=start), target=name)
+            elif focused and name in repo.files:
                 query = f"{step.goal} {issue}"
 
                 def selected_read():
@@ -542,7 +554,9 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             else:
                 value = run_tool("read", lambda: _edited_excerpt(repo, name, state["changes"]), target=name)
             step_reads.append(value)
-            items.append(ContextItem(f"path_{index}", value, priority=110 if profile.fault_localization else 70,
+            if focused and retry_path:
+                value = compact_observation(value, 2300)
+            items.append(ContextItem(f"path_{index}", value, priority=119 if retry_path else 110,
                                      source={"path": name, "commit": repo.commit}))
         extra = state["reads"]
         if focused:
@@ -582,6 +596,9 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                     and state["strategy"] in {"adaptive", "parallel"} and state["repairs"] < profile.repair_limit):
                 feedback = {"reason": changed["anchor_reason"], "path": changed["path"],
                             "detail": "No edits were applied. Use the current version and an exact unique source excerpt."}
+                if "proposed_line" in changed:
+                    feedback["proposed_line"] = changed["proposed_line"]
+                    feedback["detail"] = "No edits were applied. Fix the syntax at the reported line in the proposed file."
                 emit("repository_diagnostic", {"kind": "patch_anchor_retry", "step": step.id, **feedback})
                 return advance("edit", scope_feedback=feedback, repairs=state["repairs"] + 1)
             return fail("patch_" + changed["error"])

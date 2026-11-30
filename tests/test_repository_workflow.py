@@ -172,7 +172,8 @@ def test_out_of_plan_edits_are_rejected_before_atomic_same_step_retry(target, tm
     assert "return -100" not in (tmp_path / "run/draft.patch").read_text()
 
 
-def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_path):
+@pytest.mark.parametrize("failure", ["missing_anchor", "invalid_python"])
+def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_path, failure):
     _, profile = target
     events = []
 
@@ -185,10 +186,16 @@ def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_p
                 if edit["path"] == "pkg/helpers.py":
                     edit["new"] = "return 2"
                 elif not context.get("previous_edit_rejection"):
-                    edit["old"] = "return missing_anchor"
+                    if failure == "missing_anchor":
+                        edit["old"] = "return missing_anchor"
+                    else:
+                        edit["new"] = "return ("
                 else:
-                    assert context["previous_edit_rejection"]["reason"] == "missing_anchor"
-                    assert context["previous_edit_rejection"]["path"] == "pkg/api.py"
+                    receipt = context["previous_edit_rejection"]
+                    assert receipt["reason"] == failure and receipt["path"] == "pkg/api.py"
+                    assert "return value()" in context["path_0"]["text"]
+                    if failure == "invalid_python":
+                        assert receipt["proposed_line"] == 4
                     edit["new"] = "return value() * 2"
             return data
 

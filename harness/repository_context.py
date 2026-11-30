@@ -9,15 +9,15 @@ FOCUSED_CONTEXT_LIMIT = 6500
 
 
 def compact_map(overview, hits):
-    paths = {row["path"] for row in hits if "path" in row}
-    related = [module for module in overview["modules"] if module["path"] in paths]
-    dependencies = {target for module in related for target in module["imports"]}
+    paths = dict.fromkeys(row["path"] for row in hits if "path" in row)
+    by_path = {module["path"]: module for module in overview["modules"]}
+    related = [by_path[path] for path in paths if path in by_path]
+    dependencies = dict.fromkeys(target for module in related for target in module["imports"])
     return {
         "commit_sha": overview["commit_sha"], "files": overview["files"],
         "top_level": dict(list(overview["top_level"].items())[:12]),
         "tests": overview["tests"][:8], "configs": overview["configs"][:8],
-        "modules": [*related, *(module for module in overview["modules"]
-                                 if module["path"] in dependencies - paths)][:7],
+        "modules": [*related, *(by_path[path] for path in dependencies if path in by_path and path not in paths)][:7],
         "test_entrypoint": overview["test_entrypoint"],
     }
 
@@ -29,7 +29,12 @@ def compact_observation(value, text_limit=1700):
     prefix = text[:text_limit]
     if len(text) > text_limit:
         prefix = prefix.rsplit("\n", 1)[0] if "\n" in prefix else prefix
-    return {**value, "text": prefix, "truncated": value.get("truncated", False) or len(prefix) < len(text)}
+    result = {**value, "text": prefix, "truncated": value.get("truncated", False) or len(prefix) < len(text)}
+    if len(prefix) < len(text) and isinstance(value.get("start"), int):
+        result["end"] = value["start"] + max(0, len(prefix.splitlines()) - 1)
+        if "lines" in result:
+            result["lines"] = f"{result['start']}-{result['end']}"
+    return result
 
 
 def relevant_memory(records, issue, purpose):

@@ -163,9 +163,23 @@ def _run_repo(task, cell, work, emit, events, budget, run_id, backend, *,
     first = last = None
     try:
         if receipts:
-            first = _grade_candidate(backend, work, receipts[0], task.holdout, profile.test_timeout)
-            last = first if len(receipts) == 1 else _grade_candidate(
-                backend, work, receipts[-1], task.holdout, profile.test_timeout)
+            if profile.candidate_limit > 1:
+                scored = []
+                for receipt in receipts:
+                    try:
+                        scored.append(_grade_candidate(backend, work, receipt, task.holdout, profile.test_timeout))
+                    except Exception as error:
+                        emit("heldout_candidate_error", {"directory": receipt["directory"],
+                                                         "error_class": type(error).__name__})
+                        scored.append(None)
+                first, last = scored[0], scored[-1]
+                emit("heldout_candidates", {"candidates": [
+                    {"directory": receipt["directory"], "score": score}
+                    for receipt, score in zip(receipts, scored, strict=True)]})
+            else:
+                first = _grade_candidate(backend, work, receipts[0], task.holdout, profile.test_timeout)
+                last = first if len(receipts) == 1 else _grade_candidate(
+                    backend, work, receipts[-1], task.holdout, profile.test_timeout)
             emit("heldout_evaluation", {"first": first, "last": last})
     except Exception as exc:
         emit("heldout_error", {"error_class": type(exc).__name__})

@@ -1,9 +1,11 @@
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from app.adapters.llm import LLMError
 from harness.repository_patch import ChangeSet, amend, git_patch, workspace_version
 from harness.repository_profiles import Profile, RepositoryRunRequest
 from harness.repository_sandbox import RepositoryTestResult
@@ -198,6 +200,89 @@ def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_p
     assert model.plans == 1 and run["repairs"] == 1 and run["waiting_approval"]
     assert [row["step"] for kind, row in events if kind == "repository_change"] == ["helper", "api"]
     assert len([row for kind, row in events if kind == "repository_candidate"]) == 1
+
+
+@pytest.mark.parametrize(("candidate_limit", "request_limit"), [(1, 8), (2, 8), (2, 5)],
+                         ids=["single-moderate", "alternate-moderate", "alternate-tight"])
+def test_alternate_candidate_starts_from_the_pinned_baseline(target, tmp_path, candidate_limit, request_limit):
+    source, profile = target
+    events = []
+
+    class AlternateModel(ScriptedModel):
+        ledger = SimpleNamespace(calls=[])
+
+        def generate_json(self, **kwargs):
+            if len(self.ledger.calls) >= request_limit:
+                raise LLMError("Scripted request budget exhausted.")
+            self.ledger.calls.append({"input_tokens": 80, "output_tokens": 10})
+            context = json.loads(kwargs["user"])
+            if kwargs["schema"] is RepositoryPlan and self.plans == 1:
+                if candidate_limit == 2 and request_limit == 8:
+                    assert context["alternate_attempt"]["previous_branch"] == 1
+                    assert context["alternate_attempt"]["failure"] == "test_regression"
+                    assert "candidate_changes" not in context
+                else:
+                    assert "alternate_attempt" not in context and "candidate_changes" in context
+            data = super().generate_json(**kwargs)
+            if kwargs["schema"] is ChangeSet and self.plans == 2:
+                edit = data["edits"][0]
+                if edit["path"] == "pkg/helpers.py" and candidate_limit == 2 and request_limit == 8:
+                    assert edit["old"] == "return 1"
+                if edit["path"] == "pkg/api.py":
+                    edit["new"] = "return value() * 2"
+            return data
+
+    folder = tmp_path / "run"
+    model = AlternateModel()
+    run = run_repository(RepositoryRunRequest(task="alternate", engine="adaptive"),
+                         profile.model_copy(update={"candidate_limit": candidate_limit, "repair_limit": 1,
+                                                    "model_call_limit": request_limit}), folder,
+                         lambda kind, row: events.append((kind, row)), model=model, backend=ScriptedTests())
+    candidates = [row for kind, row in events if kind == "repository_candidate"]
+    assert "return 1" in (source / "pkg" / "helpers.py").read_text()
+    if request_limit == 5:
+        assert len(model.ledger.calls) == 5 and run["reason"] == "model_failure"
+        assert run["candidate_branches"] == 1 and len(candidates) == 1
+        return
+    assert run["waiting_approval"] and len(model.ledger.calls) == 6
+    if candidate_limit == 2:
+        assert run["candidate_branches"] == 2 and [row["branch"] for row in candidates] == [1, 2]
+    assert [row["verification"]["acceptance"]["passed"] for row in candidates] == [False, True]
+    assert "return 3" in (folder / candidates[0]["directory"] / "pkg" / "helpers.py").read_text()
+    assert "return 2" in (folder / candidates[1]["directory"] / "pkg" / "helpers.py").read_text()
+
+
+def test_generated_reproduction_must_change_from_mismatch_to_match(target, tmp_path):
+    _, profile = target
+    events = []
+
+    class ReproducingModel(ScriptedModel):
+        def generate_json(self, **kwargs):
+            if kwargs["metadata"]["purpose"] == "repository_reproduction":
+                return {"reproduction": {"path": "pkg/helpers.py", "function": "value", "expected": {
+                    "kind": "return", "value": 2}}}
+            assert json.loads(kwargs["user"])["baseline_reproduction"]["expected"]["value"] == 2
+            return super().generate_json(**kwargs)
+
+    class ReproductionBackend(ScriptedTests):
+        def test(self, candidate, *, timeout, selector=None, hidden=None, reproduction=None):
+            if reproduction is not None:
+                assert selector is None and hidden is None and not reproduction.is_relative_to(candidate)
+                source = (candidate / "pkg" / "helpers.py").read_text()
+                return RepositoryTestResult(0, {}, reproduction_outcome="matched" if "return 2" in source
+                                            else "mismatch")
+            return super().test(candidate, selector=selector, hidden=hidden, timeout=timeout)
+
+    result = run_repository(RepositoryRunRequest(task="repro", engine="adaptive"),
+                            profile.model_copy(update={"reproduce_bug": True}), tmp_path / "run",
+                            lambda kind, row: events.append((kind, row)), model=ReproducingModel(),
+                            backend=ReproductionBackend())
+    assert result["waiting_approval"] and result["reproduction"]["baseline"] == "mismatch"
+    assert result["verification"]["reproduction"] == "matched"
+    assert result["verification"]["acceptance"]["passed"]
+    assert [row["outcome"] for kind, row in events if kind == "repository_reproduction"] == [
+        "mismatch", "mismatch", "matched",
+    ]
 
 
 @pytest.mark.parametrize("policy", ["on", "auto"])

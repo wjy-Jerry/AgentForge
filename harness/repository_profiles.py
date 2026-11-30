@@ -57,6 +57,9 @@ class Profile(BaseModel):
     repair_limit: int = Field(default=2, ge=0, le=4)
     repair_edit_in_place: bool = False
     tool_call_limit: int = Field(default=24, ge=4, le=80)
+    fault_localization: bool = False
+    reproduce_bug: bool = False
+    candidate_limit: Literal[1, 2] = 1
 
     def revision(self) -> str:
         exclude = set()
@@ -66,6 +69,12 @@ class Profile(BaseModel):
             exclude.add("context_mode")
         if not self.repair_edit_in_place:
             exclude.add("repair_edit_in_place")
+        if not self.fault_localization:
+            exclude.add("fault_localization")
+        if not self.reproduce_bug:
+            exclude.add("reproduce_bug")
+        if self.candidate_limit == 1:
+            exclude.add("candidate_limit")
         return hashlib.sha256(self.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 

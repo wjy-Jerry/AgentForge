@@ -171,6 +171,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                 "routes": state["routes"], "repairs": state["repairs"], "model_usage": usage,
                 "baseline": state.get("baseline"), "verification": state.get("verification"),
                 "patch_sha256": state.get("patch_sha256"),
+                **({"reproduction": state.get("reproduction")} if profile.reproduce_bug else {}),
+                **({"candidate_branches": state.get("branch", 1)} if profile.candidate_limit > 1 else {}),
                 "elapsed_ms": round((time.perf_counter() - started) * 1000), **extra}
 
     save()
@@ -342,7 +344,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                 first, reason = advice.strategy, "advisor_selected"
         decision = {"strategy": first, "reason": reason, "features": data}
         emit("route_decision", decision)
-        return advance("plan", strategy=first, routes=[decision])
+        return advance("reproduce" if profile.reproduce_bug else "plan", strategy=first, routes=[decision])
 
     issue_item = ContextItem("issue", issue, pinned=True, source="operator_issue")
 
@@ -355,9 +357,99 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             hits = repo.search(query, limit=limit, method="fts5")
         return hits
 
+    def plan_evidence():
+        if profile.retrieval == "none":
+            return []
+        if profile.fault_localization:
+            from harness.repository_localization import localize_repository
+
+            tests = state.get("public_failure") or state["baseline"]["tests"]
+            observation = read_once(("localize", issue, json.dumps(tests, sort_keys=True)), "localize", lambda:
+                                    localize_repository(repo, issue, write_roots=profile.write_roots,
+                                                        public_tests=tests, limit=5))
+            if isinstance(observation, list):
+                emit("repository_localization", {"commit": repo.commit, "regions": [
+                    {key: hit.get(key) for key in ("path", "symbol", "start", "end", "signals")}
+                    for hit in observation]})
+            return observation
+        return read_once(("initial_search", issue), "search", lambda: retrieve(issue, 5))
+
+    def remaining_model_calls():
+        ledger = getattr(model, "ledger", None)
+        return profile.model_call_limit - (len(ledger.calls) if ledger else 0)
+
+    def execution_room(calls, tools, checks):
+        ledger = getattr(model, "ledger", None)
+        budget = getattr(ledger, "global_budget", None)
+        if budget is not None:
+            usage = budget.summary()
+            if usage["stop_reason"] or usage["remaining_calls"] < calls or usage["remaining_tokens"] < 4096:
+                return False
+        if ledger and ledger.calls:
+            consumed = [(entry.get("input_tokens"), entry.get("output_tokens")) for entry in ledger.calls]
+            if (any(input_tokens is None or output_tokens is None for input_tokens, output_tokens in consumed)
+                    or sum(input_tokens + output_tokens for input_tokens, output_tokens in consumed)
+                    >= profile.model_token_limit):
+                return False
+        return (remaining_model_calls() >= calls and profile.tool_call_limit - state["tools"] >= tools
+                and guard() >= 8 + checks * min(8, profile.test_timeout))
+
+    def probe_reproduction(path, spec_file):
+        result = run_tool("repository_reproduction", lambda: engine.test(
+            path, reproduction=spec_file, timeout=min(profile.test_timeout, guard())))
+        if isinstance(result, dict):
+            return "environment_error"
+        if result.error == "reproduction_report_invalid":
+            return "test_error"
+        return result.reproduction_outcome or "environment_error"
+
+    def reproduce():
+        from harness.repository_reproduction import Reproduction, render_reproduction
+
+        class Proposal(BaseModel):
+            model_config = ConfigDict(extra="forbid")
+            reproduction: Reproduction | None
+
+        if not execution_room(calls=3, tools=7, checks=3):
+            emit("repository_reproduction", {"stage": "baseline", "outcome": "insufficient_budget"})
+            return advance("plan", reproduction={"baseline": "insufficient_budget"})
+        hits = plan_evidence()
+        selected = [compact_observation(hit, 850) for hit in hits[:3]] if isinstance(hits, list) else []
+        public = state["baseline"]["tests"]
+        proposal = call(Proposal, "repository_reproduction", "Propose one deterministic call to a public repository "
+                        "function whose result or specified exception would independently reproduce the reported bug. "
+                        "Use only the source path, function, JSON arguments and expected contract. Return null if the "
+                        "issue lacks a clear input/output example or requires unsupported integration behavior.",
+                        [issue_item, ContextItem("write_roots", profile.write_roots, pinned=True),
+                         ContextItem("public_baseline", public, priority=75), *_evidence(selected, repo.commit)], "test")
+        digest = None
+        case = None
+        outcome = "not_applicable"
+        if proposal.reproduction is not None:
+            try:
+                script = render_reproduction(proposal.reproduction, profile.write_roots)
+                check_secret(script)
+            except ValueError:
+                outcome = "test_error"
+            else:
+                spec_file = workspace / "generated-reproduction.py"
+                spec_file.write_bytes(script.encode())
+                digest = hashlib.sha256(script.encode()).hexdigest()
+                outcome = probe_reproduction(base, spec_file)
+                if outcome == "mismatch":
+                    case = proposal.reproduction.model_dump(mode="json")
+        emit("repository_reproduction", {"stage": "baseline", "outcome": outcome, "sha256": digest})
+        return advance("plan", reproduction={"baseline": outcome, "sha256": digest, "case": case})
+
+    def reproduction_context():
+        reproduction = (state.get("reproduction") or {}).get("case")
+        if reproduction is None:
+            return []
+        return [ContextItem("baseline_reproduction", reproduction, priority=112,
+                            source="verified_generated_reproduction")]
+
     def plan():
-        hits = read_once(("initial_search", issue), "search", lambda: retrieve(issue, 5)) if (
-            profile.retrieval != "none") else []
+        hits = plan_evidence()
         selected = hits if isinstance(hits, list) else []
         repo_map = compact_map(overview, selected) if focused else overview
         if focused:
@@ -365,12 +457,16 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         items = [issue_item, ContextItem("repository", repo_map, priority=70, source={"commit": repo.commit}),
                  ContextItem("write_roots", profile.write_roots, pinned=True)]
         items.extend(_evidence(selected, repo.commit))
+        items.extend(reproduction_context())
         if state["history"]:
             items.append(ContextItem("prior_attempts", compress_history(state["history"]),
                                      priority=90, source="verification_history"))
         if state["changes"]:
             items.append(ContextItem("candidate_changes", git_patch(base, state["changes"])[:3600],
                                      priority=105, source="candidate_diff"))
+        if state.get("alternate"):
+            items.append(ContextItem("alternate_attempt", state["alternate"], pinned=True,
+                                     source="controller_candidate_policy"))
         stage = "replanning" if state["history"] else "planning"
         memories = memory.recall(issue, stage, emit) if memory and not auto_memory else ()
         grouping = (" Combine implementation and package-export changes in a single step when they can be "
@@ -389,7 +485,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         except ValueError:
             return fail("plan_scope_rejected")
         emit("repository_plan", proposed.model_dump())
-        return advance("edit", plan=proposed.model_dump(), completed_steps=[])
+        return advance("edit", plan=proposed.model_dump(), completed_steps=[], alternate=None)
 
     def read_tool(tool):
         if tool.name == "read":
@@ -404,10 +500,17 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         return {"prefix": prefix, "files": [name for name in repo.files
                                              if not prefix or name.startswith(prefix + "/")][:40]}
 
+    def file_revision(path):
+        if path not in state["changes"]:
+            return repo.commit
+        value = state["changes"][path]
+        return hashlib.sha256(value.encode()).hexdigest() if value is not None else "deleted"
+
     def prepare_context(proposed, step):
         items = [issue_item, ContextItem("acceptance", proposed.acceptance, pinned=True),
                  ContextItem("step", step.model_dump(), pinned=True),
                  ContextItem("workspace_version", workspace_version(repo.commit, state["changes"]), pinned=True)]
+        items.extend(reproduction_context())
         if state["history"]:
             items.append(ContextItem("failure_feedback", compress_history(state["history"]),
                                      priority=120, source="prior_verification"))
@@ -415,9 +518,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             items.append(ContextItem("previous_edit_rejection", state["scope_feedback"], pinned=True,
                                      source="controller_path_policy"))
         if not state.get("reads") or state["strategy"] in {"adaptive", "parallel"} and state.get("refresh"):
-            current_version = workspace_version(repo.commit, state["changes"])
             fetched = [read_once(("plan_read", tool.name, tool.argument, tool.start_line,
-                                  current_version if tool.name == "read" else repo.commit),
+                                  file_revision(tool.argument) if tool.name == "read" else repo.commit),
                                  tool.name, lambda tool=tool: read_tool(tool))
                        for tool in proposed.reads]
             state["reads"] = fetched
@@ -434,13 +536,14 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                         return _edited_excerpt(repo, name, state["changes"], start=anchor["start"])
                     return anchor
 
-                value = read_once(("anchor", name, query, workspace_version(repo.commit, state["changes"])),
+                value = read_once(("anchor", name, query, file_revision(name)),
                                   "read", selected_read, target=name)
                 value = compact_observation(value)
             else:
                 value = run_tool("read", lambda: _edited_excerpt(repo, name, state["changes"]), target=name)
             step_reads.append(value)
-            items.append(ContextItem(f"path_{index}", value, priority=70, source={"path": name, "commit": repo.commit}))
+            items.append(ContextItem(f"path_{index}", value, priority=110 if profile.fault_localization else 70,
+                                     source={"path": name, "commit": repo.commit}))
         extra = state["reads"]
         if focused:
             extra = [compact_observation(observation, 1000) for observation in state["reads"]
@@ -507,13 +610,25 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                 target.write_bytes(value.encode())
         normal = perform_tests(candidate)
         independent = perform_tests(candidate, independent=True)
+        reproduction = state.get("reproduction") or {}
+        outcome = None
+        if reproduction.get("baseline") == "mismatch":
+            spec_file = workspace / "generated-reproduction.py"
+            if (spec_file.is_symlink() or not spec_file.is_file() or spec_file.stat().st_size > 24_000 or
+                    hashlib.sha256(spec_file.read_bytes()).hexdigest() != reproduction["sha256"]):
+                raise ValueError("The reproduction test changed since baseline verification.")
+            outcome = probe_reproduction(candidate, spec_file)
+            emit("repository_reproduction", {"stage": "candidate", "outcome": outcome, "sha256": reproduction["sha256"]})
         regressions = sorted(set(normal["failures"]) - set(state["baseline"]["tests"]["failures"]))
         current = {"tests": normal, "acceptance": independent, "new_failures": regressions,
                    "preexisting_failures": sorted(set(normal["failures"]) & set(state["baseline"]["tests"]["failures"]))}
-        advance("verify", verification=current)
+        if outcome is not None:
+            current["reproduction"] = outcome
+        advance("verify", verification=current, public_failure=normal)
         emit("repository_candidate", {"directory": candidate.name,
                                       "workspace_version": version,
-                                      "verification": current, "repair": state["repairs"]})
+                                      "verification": current, "repair": state["repairs"],
+                                      **({"branch": state.get("branch", 1)} if profile.candidate_limit > 1 else {})})
         if focused:
             state["verified_versions"] = [*verified_versions, version]
         if normal["exit_code"] == 2 and normal["counts"].get("errors", 0):
@@ -527,6 +642,10 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         if regressions or not independent["passed"]:
             return fail("test_regression" if regressions else "independent_rejection", regressions,
                         normal.get("diagnostic"))
+        if outcome is not None and outcome != "matched":
+            if outcome == "mismatch":
+                return fail("reproduction_rejected")
+            return advance("failed", reason="reproduction_infrastructure")
         return advance("review")
 
     def review():
@@ -586,10 +705,23 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
             return advance("plan", history=previous, strategy="adaptive", changes={}, reads=[],
                            routes=[*state["routes"], decision])
         if strategy in {"adaptive", "parallel"} and state["repairs"] < profile.repair_limit:
+            branch = state.get("branch", 1)
+            assessed = {"test_regression", "independent_rejection", "candidate_collection_regression",
+                        "reproduction_rejected", "public_test_coverage_shrank"}
+            previous_paths = sorted(state["changes"])
+            complex_task = (len(previous_paths) > 1 or state["routes"][0].get("features", {}).get("dependency_signals"))
+            if (branch < profile.candidate_limit and reason in assessed and complex_task
+                    and execution_room(calls=1 + len(state["plan"]["steps"]), tools=7, checks=3)):
+                alternate = {"previous_branch": branch, "failure": reason, "paths": previous_paths,
+                             "instruction": "Start from the pinned baseline. Choose a distinct implementation "
+                                            "approach grounded in current source and the previous failure."}
+                emit("repository_alternate_candidate", {"branch": branch + 1, **alternate})
+                return advance("plan", history=previous, repairs=state["repairs"] + 1, branch=branch + 1,
+                               changes={}, alternate=alternate, scope_feedback=None, refresh=True)
             return advance("plan", history=previous, repairs=state["repairs"] + 1, refresh=True, scope_feedback=None)
         return advance("failed", history=previous, reason=reason)
 
-    operations = {"plan": plan, "edit": edit, "verify": verify, "review": review}
+    operations = {"reproduce": reproduce, "plan": plan, "edit": edit, "verify": verify, "review": review}
 
     def dispatch(cursor):
         phase = cursor["phase"]
@@ -655,7 +787,7 @@ def _edited_excerpt(repo, path, changes, start=1):
         return {"path": path, "text": "\n".join(lines)[:7200] if value is not None else None,
                 "start": start, "end": start + len(lines) - 1, "source": "candidate"}
     if path in repo.files:
-        return repo.read(path, start=1, limit=110)
+        return repo.read(path, start=start, limit=110)
     return {"path": path, "source": "absent"}
 
 

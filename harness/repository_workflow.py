@@ -27,6 +27,7 @@ from harness.repository_context import (
 )
 from harness.repository_patch import ChangeSet, PatchAnchorError, amend, assert_editable, git_patch, workspace_version
 from harness.repository_profiles import Profile, RepositoryRunRequest
+from harness.retrievalforge_client import EvidenceUnavailable, retrieve_bound
 from harness.routing import RouteAdvice, eligible, rule
 from harness.sandbox import RunCancelled
 
@@ -354,10 +355,22 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
     def retrieve(query, limit):
         if profile.retrieval == "none":
             return []
+        binding = profile.retrievalforge
+        changes = state["changes"]
+        if binding and not changes:
+            try:
+                hits = retrieve_bound(binding, repo, query, limit, deadline - time.perf_counter())
+                emit("external_retrieval", {"snapshot": binding.snapshot, "status": "hit" if hits else "empty"})
+                if hits:
+                    return hits
+            except EvidenceUnavailable:
+                emit("external_retrieval", {"snapshot": binding.snapshot, "status": "fallback"})
         method = "structural" if profile.retrieval == "auto" else profile.retrieval
         hits = repo.search(query, limit=limit, method=method)
         if not hits and profile.retrieval == "auto":
             hits = repo.search(query, limit=limit, method="fts5")
+        if binding and changes:
+            return [row for row in hits if row["path"] not in changes]
         return hits
 
     def plan_evidence():

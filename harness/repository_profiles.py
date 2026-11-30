@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from harness.persistence import RunStore
+from harness.retrievalforge_client import RetrievalForgeBinding
 
 ProfileId = str
 
@@ -51,6 +52,7 @@ class Profile(BaseModel):
     context_order: Literal["priority", "fifo"] = "priority"
     context_mode: Literal["focused", "legacy"] = "focused"
     retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
+    retrievalforge: RetrievalForgeBinding | None = None
     review_mode: Literal["strategy", "serial", "parallel", "inline"] = "strategy"
     memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
     memory_context_limit: int = Field(default=1200, ge=128, le=4000)
@@ -63,6 +65,8 @@ class Profile(BaseModel):
 
     def revision(self) -> str:
         exclude = set()
+        if self.retrievalforge is None:
+            exclude.add("retrievalforge")
         if self.memory_namespace is None and self.memory_context_limit == 1200:
             exclude.update(("memory_namespace", "memory_context_limit"))
         if self.context_mode == "focused":

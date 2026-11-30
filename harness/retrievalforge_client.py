@@ -1,0 +1,90 @@
+"""Optional, locally anchored RetrievalForge evidence for repository workflows."""
+
+from __future__ import annotations
+
+import json
+import time
+from urllib.parse import urlsplit
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class RetrievalForgeBinding(BaseModel):
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    base_url: str
+    snapshot: str = Field(pattern=r'^[0-9a-f]{64}$')
+    repository: str = Field(pattern=r'^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$')
+    dependencies: tuple[tuple[str, str], ...] = Field(default=(), max_length=32)
+    timeout_seconds: float = Field(default=1, gt=0, le=5, allow_inf_nan=False)
+
+    @field_validator('base_url')
+    @classmethod
+    def require_loopback(cls, value):
+        url = urlsplit(value)
+        if (url.scheme != 'http' or url.hostname not in {'127.0.0.1', '::1'} or url.port is None
+                or url.username or url.password or url.path not in ('', '/') or url.query or url.fragment):
+            raise ValueError('Expected an HTTP loopback address and port')
+        return value.rstrip('/')
+
+
+class EvidenceUnavailable(ValueError):
+    pass
+
+
+def scope(owner):
+    return owner['kind'], owner['name'], owner['revision']
+
+
+def request_json(client, method, path, deadline, payload=None):
+    limit = 8 * 1024**2
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise EvidenceUnavailable('Request deadline reached')
+    buffer = bytearray()
+    with client.stream(method, path, json=payload, timeout=remaining) as response:
+        response.raise_for_status()
+        for chunk in response.iter_bytes(65536):
+            if len(buffer) + len(chunk) > limit or time.monotonic() >= deadline:
+                raise EvidenceUnavailable('Response limit reached')
+            buffer.extend(chunk)
+    return json.loads(buffer)
+
+
+def retrieve_bound(binding, repo, query, limit, remaining, *, transport=None):
+    """Use remote ranks and identifiers, and reconstruct source locally at the exact Git commit."""
+    if not 1 <= limit <= 12:
+        raise ValueError('Retrieval limit outside the local search contract')
+    deadline = time.monotonic() + min(binding.timeout_seconds, remaining)
+    own = ('repository', binding.repository, repo.commit)
+    expected = {own, *(('package', name, revision) for name, revision in binding.dependencies)}
+    try:
+        with httpx.Client(base_url=binding.base_url, transport=transport, trust_env=False) as client:
+            manifest = request_json(client, 'GET', f'/v1/snapshots/{binding.snapshot}', deadline)
+            owners = {scope(row['identity']): row['files'] for row in manifest['sources']}
+            if (manifest['id'] != binding.snapshot or set(owners) != expected
+                    or len(owners) != len(manifest['sources'])):
+                raise EvidenceUnavailable('Snapshot source binding differs')
+            response = request_json(client, 'POST', '/v1/retrieve', deadline,
+                                    {'snapshot': binding.snapshot, 'query': query[:8000], 'top_k': limit})
+        if response['snapshot_id'] != binding.snapshot or len(response['results']) > limit:
+            raise EvidenceUnavailable('Unexpected retrieval scope')
+        results = []
+        for row in response['results']:
+            owner = scope(row['owner'])
+            if owner not in owners:
+                raise EvidenceUnavailable('Result owner does not belong to the bound snapshot')
+            if owner != own:
+                continue  # The repository workflow's source and patch allowances are local Git only.
+            path, start, end = row['path'], row['start_line'], row['end_line']
+            if type(start) is not int or type(end) is not int or not 1 <= start <= end:
+                raise EvidenceUnavailable('Invalid evidence line range')
+            local = repo.read(path, start=start, limit=min(end-start+1, 60))
+            if local['digest'] != owners[own].get(path) or not local['text']:
+                raise EvidenceUnavailable('Evidence file differs from the pinned Git blob')
+            results.append(local | {'symbol': row['symbol'], 'snapshot': binding.snapshot, 'entity_id': row['id'],
+                                    'lines': f"{start}-{local['end']}",
+                                    'truncated': local['truncated'] or local['end'] < end})
+        return results
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise EvidenceUnavailable('Bound retrieval unavailable') from error

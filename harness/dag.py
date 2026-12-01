@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from threading import Event
 from time import monotonic
@@ -109,10 +109,13 @@ def _execute(task, context, lineage):
 
 def run_dag(tasks: Sequence[Task], *, workers: int = 4, previous: Mapping[str, TaskResult] | None = None,
             cancellation: Event | None = None, deadline: float | None = None,
-            on_result: Callable[[str, TaskResult], None] | None = None) -> dict[str, TaskResult]:
+            on_result: Callable[[str, TaskResult], None] | None = None,
+            strategy: Literal['levels', 'ready'] = 'levels', on_write_started=None) -> dict[str, TaskResult]:
     """Run bounded parallel reads and serialized writes, with explicit checkpoint ownership."""
     if not 1 <= workers <= 32:
         raise ValueError('Expected between 1 and 32 workers')
+    if strategy not in ('levels', 'ready'):
+        raise ValueError('Unknown DAG scheduling strategy')
     by_id, levels, lineage = _plan(tasks)
     previous = previous or {}
     cancellation = cancellation or Event()
@@ -123,31 +126,73 @@ def run_dag(tasks: Sequence[Task], *, workers: int = 4, previous: Mapping[str, T
         if on_result is not None:
             on_result(name, result)
 
+    def prepare(name):
+        parent_results = {parent: output[parent] for parent in by_id[name].after}
+        context = TaskContext(MappingProxyType({parent: result.value for parent, result in parent_results.items()}),
+                              cancellation, deadline)
+        old = previous.get(name)
+        if old is not None and by_id[name].writes and old.status == 'failed' and old.attempts:
+            return TaskResult(lineage[name], 'failed', attempts=old.attempts, failure='write_reconciliation_required')
+        if context.cancelled():
+            return TaskResult(lineage[name], 'cancelled')
+        if any(result.status != 'completed' for result in parent_results.values()):
+            return TaskResult(lineage[name], 'blocked')
+        if old is not None and old.status == 'completed' and old.lineage == lineage[name]:
+            return old
+        return context
+
+    def execute_write(name, context):
+        if on_write_started is not None and not context.cancelled():
+            on_write_started(name, lineage[name])
+        return _execute(by_id[name], context, lineage[name])
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
+        if strategy == 'ready':
+            _run_ready(by_id, levels, lineage, workers, pool, output, prepare, record, execute_write)
+            return {name: output[name] for level in levels for name in level}
         for level in levels:
             ready = {}
             results = {}
             for name in level:
-                parent_results = {parent: output[parent] for parent in by_id[name].after}
-                context = TaskContext(MappingProxyType({parent: result.value for parent, result in parent_results.items()}),
-                                      cancellation, deadline)
-                old = previous.get(name)
-                if context.cancelled():
-                    results[name] = TaskResult(lineage[name], 'cancelled')
-                elif any(result.status != 'completed' for result in parent_results.values()):
-                    results[name] = TaskResult(lineage[name], 'blocked')
-                elif old is not None and by_id[name].writes and old.status == 'failed' and old.attempts:
-                    results[name] = TaskResult(lineage[name], 'failed', attempts=old.attempts,
-                                               failure='write_reconciliation_required')
-                elif old is not None and old.status == 'completed' and old.lineage == lineage[name]:
-                    results[name] = old
+                item = prepare(name)
+                if isinstance(item, TaskResult):
+                    results[name] = item
                 else:
-                    ready[name] = context
+                    ready[name] = item
             reads = {name: pool.submit(_execute, by_id[name], context, lineage[name])
                      for name, context in ready.items() if not by_id[name].writes}
             results.update({name: future.result() for name, future in reads.items()})
             for name in level:
                 if name not in results:
-                    results[name] = _execute(by_id[name], ready[name], lineage[name])
+                    results[name] = execute_write(name, ready[name])
                 record(name, results[name])
     return output
+
+
+def _run_ready(tasks, levels, lineage, workers, pool, output, prepare, record, execute_write):
+    priority = dict.fromkeys(tasks, 1)
+    for level in reversed(levels):
+        for name in level:
+            for parent in tasks[name].after:
+                priority[parent] = max(priority[parent], priority[name] + 1)
+    waiting, running = set(tasks), {}
+    while waiting or running:
+        ready = sorted((name for name in waiting if set(tasks[name].after) <= output.keys()),
+                       key=lambda name: (-priority[name], name))
+        for name in ready:
+            item = prepare(name)
+            if isinstance(item, TaskResult):
+                record(name, item)
+            elif tasks[name].writes:
+                if running:
+                    break  # Drain in-flight reads before admitting an exclusive writer.
+                record(name, execute_write(name, item))
+            elif len(running) < workers:
+                running[pool.submit(_execute, tasks[name], item, lineage[name])] = name
+            else:
+                break
+            waiting.remove(name)
+        if running:
+            done, _ = wait(running, return_when=FIRST_COMPLETED)
+            for future in sorted(done, key=running.__getitem__):
+                record(running.pop(future), future.result())

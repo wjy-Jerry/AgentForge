@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+from time import perf_counter_ns
 
 
 class RunBusy(RuntimeError):
@@ -53,12 +54,24 @@ class SQLiteCheckpointStore:
             row = db.execute('SELECT state FROM checkpoints WHERE id=?', (run_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def save(self, run_id, state, events):
+    def save(self, run_id, state, events, *, timings=None):
+        start = perf_counter_ns()
+        payload = encode(state)
+        rows = [(run_id, kind, encode(data)) for kind, data in events]
+        ready = perf_counter_ns()
         with closing(sqlite3.connect(self.database, timeout=10)) as db, db:
+            opened = perf_counter_ns()
+            db.execute('BEGIN IMMEDIATE')
+            locked = perf_counter_ns()
             db.execute('INSERT INTO checkpoints VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state=excluded.state',
-                       (run_id, encode(state)))
-            db.executemany('INSERT INTO runtime_events(run_id, kind, data) VALUES (?, ?, ?)',
-                           ((run_id, kind, encode(data)) for kind, data in events))
+                       (run_id, payload))
+            db.executemany('INSERT INTO runtime_events(run_id, kind, data) VALUES (?, ?, ?)', rows)
+            updated = perf_counter_ns()
+            db.commit()
+            committed = perf_counter_ns()
+        if timings is not None:
+            timings.update(serialize_ns=ready-start, open_ns=opened-ready, lock_wait_ns=locked-opened,
+                           update_ns=updated-locked, commit_ns=committed-updated)
 
     def events(self, run_id, after=0):
         with closing(sqlite3.connect(self.database, timeout=10)) as db:

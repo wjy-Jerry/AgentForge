@@ -51,6 +51,16 @@ def observe(operation):
     return active.span(operation) if active else nullcontext()
 
 
+def record_failure(kind):
+    """Record a sanitized failure that a traced operation returns as a normal result."""
+    if _ACTIVE.get():
+        from opentelemetry.trace import Status, StatusCode, get_current_span
+
+        span = get_current_span()
+        span.set_attribute('error.type', kind)
+        span.set_status(Status(StatusCode.ERROR))
+
+
 @lru_cache(maxsize=1)
 def configured_trace(endpoint):
     return Trace.otlp(endpoint)

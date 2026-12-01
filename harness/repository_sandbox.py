@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from harness.repository_reproduction import ReproductionOutcome
 from harness.sandbox import RunCancelled, _capture
-from harness.tracing import traced
+from harness.tracing import record_failure, traced
 
 _RESULT = "HARNESS_REPOSITORY_RESULT="
 _MAX_FILES = 1500
@@ -253,10 +253,15 @@ class RepositoryDocker:
             self._remove(name)
         elapsed = round((monotonic() - start) * 1000)
         if result.returncode == 124:
+            record_failure("execution_timeout")
             return RepositoryTestResult(124, {}, duration_ms=elapsed, error="execution_timeout")
         if result.returncode == 125:
+            record_failure("docker_start_failed")
             return RepositoryTestResult(125, {}, duration_ms=elapsed, error="docker_start_failed")
-        return _decode(result, elapsed, hidden is not None, reproduction=reproduction is not None)
+        verdict = _decode(result, elapsed, hidden is not None, reproduction=reproduction is not None)
+        if not verdict.passed:
+            record_failure(verdict.error or "verification_failed")
+        return verdict
 
 
 def _decode(process: subprocess.CompletedProcess, elapsed: int, hidden: bool, *,

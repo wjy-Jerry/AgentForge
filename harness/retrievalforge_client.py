@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from harness.retrieval_evidence import DependencyEvidence, RetrievalEvidence
+from harness.tracing import propagation_headers
 
 
 class RetrievalForgeBinding(BaseModel):
@@ -78,7 +79,7 @@ def request_json(client, method, path, deadline, payload=None):
     if remaining <= 0:
         raise EvidenceUnavailable('Request deadline reached', 'deadline')
     buffer = bytearray()
-    with client.stream(method, path, json=payload, timeout=remaining) as response:
+    with client.stream(method, path, json=payload, timeout=remaining, headers=propagation_headers()) as response:
         response.raise_for_status()
         for chunk in response.iter_bytes(65536):
             if time.monotonic() >= deadline:

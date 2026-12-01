@@ -14,6 +14,8 @@ python -S -m harness.sdk_cli --state /tmp/agentforge-sdk-demo 7 13 -2
 
 ## Quick start
 
+See the [industry extension developer guide](docs/industry-extension.md) for the optional SDK tool protocol, Skills and MCP integration.
+
 Use Python 3.12 or 3.13, Node.js with npm, and Git. A Docker daemon is required for real repository execution. The offline application fixture works without a model API key.
 
 ```sh

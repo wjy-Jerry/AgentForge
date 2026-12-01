@@ -41,7 +41,8 @@ def _arguments(source):
 
 
 class FunctionModel:
-    def __init__(self, name, send, *, stream=False, multiple_tools=False, max_reply_bytes=65536):
+    def __init__(self, name, send, *, stream=False, multiple_tools=False, max_reply_bytes=65536,
+                 cancelled=lambda: False):
         if not 1024 <= max_reply_bytes <= 1024**2:
             raise ValueError('Invalid model response cap')
         self.name = name
@@ -49,6 +50,7 @@ class FunctionModel:
         self.stream = stream
         self.multiple_tools = multiple_tools
         self.max_reply_bytes = max_reply_bytes
+        self.cancelled = cancelled
 
     @staticmethod
     def _wire(messages, tools):
@@ -83,9 +85,16 @@ class FunctionModel:
             payload.update(tools=schemas, parallel_tool_calls=self.multiple_tools)
         if self.stream:
             payload.update(stream=True, stream_options={'include_usage': True})
+        if self.cancelled():
+            raise InterruptedError('Provider request cancelled')
         response = self.send(payload, timeout)
         if self.stream:
-            action, usage = self._stream(response)
+            try:
+                action, usage = self._stream(response)
+            finally:
+                close = getattr(response, 'close', None)
+                if close:
+                    close()
         else:
             self._bounded(response)
             choice, = response['choices']
@@ -115,6 +124,8 @@ class FunctionModel:
         usage, finished, total = None, None, 0
         calls, content = {}, []
         for chunk in chunks:
+            if self.cancelled():
+                raise InterruptedError('Provider stream cancelled')
             total += self._bounded(chunk)
             if total > self.max_reply_bytes:
                 raise ValueError('Streaming reply exceeds byte cap')

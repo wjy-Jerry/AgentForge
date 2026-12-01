@@ -1,0 +1,15 @@
+{
+  "pytest-dev__pytest-7490": {
+    "source": "/absolute/path/to/pinned/pytest-checkout",
+    "write_roots": ["src/_pytest"],
+    "test_selector": "testing/test_assertion.py",
+    "skills_root": "/absolute/path/to/agent_skills",
+    "retrievalforge": {
+      "base_url": "http://127.0.0.1:8080",
+      "snapshot": "0000000000000000000000000000000000000000000000000000000000000000",
+      "repository": "pytest-dev/pytest",
+      "dependencies": [],
+      "timeout_seconds": 5
+    }
+  }
+}

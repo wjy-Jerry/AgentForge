@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from harness.repository_reproduction import ReproductionOutcome
 from harness.sandbox import RunCancelled, _capture
+from harness.tracing import traced
 
 _RESULT = "HARNESS_REPOSITORY_RESULT="
 _MAX_FILES = 1500
@@ -216,6 +217,7 @@ class RepositoryDocker:
             identity, "-I", "-c", _PROGRAM, selector or "", mode,
         ]
 
+    @traced('agentforge.docker.pytest')
     def test(self, candidate: Path, *, selector: str | None = None, hidden: Path | None = None,
              reproduction: Path | None = None, timeout: float) -> RepositoryTestResult:
         start = monotonic()

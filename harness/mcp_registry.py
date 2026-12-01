@@ -11,6 +11,7 @@ import tempfile
 from pydantic import Field
 
 from harness.mcp_tools import ProjectNotesServer, ToolPolicyError
+from harness.tracing import observe, propagation_headers
 
 
 class ServerConfig(ProjectNotesServer):
@@ -86,7 +87,11 @@ class MCPConnection:
             raise ToolPolicyError('Invalid or oversized tool arguments')
         if not self.registry.validators[name].is_valid(arguments):
             raise ToolPolicyError('Arguments differ from the operator schema')
-        result = await self.client.call_tool(tool, arguments)
+        with observe('agentforge.mcp.call') as span:
+            if span is not None:
+                span.set_attribute('gen_ai.tool.name', name)
+            parent = propagation_headers().get('traceparent')
+            result = await self.client.call_tool(tool, arguments, meta={'traceparent': parent} if parent else None)
         if result.is_error or result.result_type != 'complete':
             raise ToolPolicyError('MCP tool did not return a completed result')
         content = result.structured_content

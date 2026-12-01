@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.storage.file_store import FileStore
 from harness.context_budget import ContextItem, compress_history, pack_context, token_counter_for_model
 from harness.dag import Task, run_dag
+from harness.tracing import observe, traced
 from harness.model_gateway import MeteredAdapter
 from harness.repository import Repository
 from harness.repository_context import (
@@ -105,6 +106,7 @@ def tests_summary(result):
             "counts": result.counts, "failures": list(result.failures)[:30]}
 
 
+@traced('agentforge.repository.run', entry=True)
 def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: Path, emit, *,
                    backend=None, model=None, remaining_seconds=None, cancelled=None, approval=None, model_history=(),
                    memory=None):
@@ -255,8 +257,9 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                                 "selection": profile.context_order, "retrieval": profile.retrieval})
         if memory and memories:
             memory.track(purpose, packed, encoder, emit)
-        response = model.generate_json(system=f"{_BOUNDARY} {system}", user=packed.text, schema=schema,
-                                       metadata={"node_id": role, "purpose": purpose})
+        with observe('agentforge.repository.model'):
+            response = model.generate_json(system=f"{_BOUNDARY} {system}", user=packed.text, schema=schema,
+                                           metadata={"node_id": role, "purpose": purpose})
         response = schema.model_validate(response)
         guard()
         check_secret(response.model_dump_json())
@@ -272,7 +275,10 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         emit("repository_tool_started", {"ordinal": tool_id, "tool": name, "target": target})
         begin = time.perf_counter()
         try:
-            value = operation()
+            with observe('agentforge.repository.tool') as span:
+                if span is not None:
+                    span.set_attribute('gen_ai.tool.name', name)
+                value = operation()
             guard()
         except (RunCancelled, TimeoutError):
             raise
@@ -651,6 +657,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                                   "workspace_version": workspace_version(repo.commit, changed)})
         return advance("edit", changes=changed, completed_steps=[*completed, step.id], scope_feedback=None)
 
+    @traced('agentforge.repository.verify')
     def verify():
         if not state["changes"]:
             return fail("no_changes")
@@ -752,6 +759,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         (workspace / "draft.patch").write_bytes(diff.encode())
         return advance("ready", patch_sha256=digest, model_usage=model.usage() if hasattr(model, "usage") else None)
 
+    @traced('agentforge.repository.repair_decision')
     def fail(reason, regressions=None, diagnostic=None):
         row = {"kind": reason, "test_summary": ", ".join(regressions or [])[:1200]}
         if diagnostic:

@@ -29,6 +29,8 @@ def test_retrievalforge_stdio_interop():
                 'code': code, 'code_sha256': hashed, 'start_line': 1, 'end_line': 1,
                 'code_truncated': False, 'outgoing': []}]}
     prefix = f'/v1/snapshots/{snapshot}'
+    parent = '00-' + '1'*32 + '-' + '2'*16 + '-01'
+    forwarded = []
 
     class HTTP(BaseHTTPRequestHandler):
         def send(self, value):
@@ -39,6 +41,7 @@ def test_retrievalforge_stdio_interop():
             self.wfile.write(body)
 
         def do_GET(self):
+            forwarded.append(self.headers.get('traceparent'))
             if self.path == prefix:
                 self.send({'id': snapshot, 'sources': [{'identity': owner, 'files': {'app.py': hashed}}]})
             else:
@@ -65,8 +68,10 @@ def test_retrievalforge_stdio_interop():
             async with mcp.Client(params, read_timeout_seconds=8) as independent:
                 names = {tool.name for tool in (await independent.list_tools()).tools}
                 assert names == {'search_code', 'lookup_symbol', 'get_dependencies'}
-                answer = await independent.call_tool('get_dependencies', {'entity_id': entity})
+                answer = await independent.call_tool('get_dependencies', {'entity_id': entity},
+                                                     meta={'traceparent': parent})
                 assert not answer.is_error
+                assert forwarded == [parent, parent]
             schema = {'type': 'object', 'properties': {'query': {'type': 'string'}},
                       'required': ['query'], 'additionalProperties': False}
             registry = MCPRegistry([ServerConfig(namespace='rf', command=Path(sys.executable), args=args,

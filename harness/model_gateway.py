@@ -11,6 +11,7 @@ from openai import APIConnectionError
 
 from app.adapters.llm import LLMError
 from app.adapters.openai_adapter import OpenAIAdapter
+from harness.tracing import observe
 
 
 class ModelBudgetExceeded(LLMError):
@@ -230,7 +231,15 @@ class MeteredAdapter(OpenAIAdapter):
         self.ledger = ProviderLedger(limit, emit, deadline, history, token_limit=token_limit, cost_limit=cost_limit)
 
     def _request(self, method, **kwargs):
-        return self.ledger.invoke(method, **kwargs)
+        with observe('agentforge.gateway.request') as span:
+            reply = self.ledger.invoke(method, **kwargs)
+            if span is not None and self.ledger.calls:
+                record = self.ledger.calls[-1]
+                for source, target in (('input_tokens', 'gen_ai.usage.input_tokens'),
+                                       ('output_tokens', 'gen_ai.usage.output_tokens')):
+                    if type(record.get(source)) is int:
+                        span.set_attribute(target, record[source])
+            return reply
 
     def native_function_model(self, model: str, *, multiple_tools=False):
         """Use the existing provider ledger for non-streaming native function turns."""

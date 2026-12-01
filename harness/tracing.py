@@ -1,7 +1,12 @@
 """Opt-in OpenTelemetry export for sanitized AgentForge execution metadata."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
+from functools import lru_cache, wraps
 import hashlib
+import os
 import time
+
+_ACTIVE = ContextVar('agentforge_trace', default=None)
 
 
 class Trace:
@@ -26,6 +31,7 @@ class Trace:
 
         with self.tracer.start_as_current_span(operation, record_exception=False, set_status_on_exception=False) as span:
             start = time.monotonic()
+            active = _ACTIVE.set(self)
             try:
                 yield span
             except Exception as exc:
@@ -34,9 +40,34 @@ class Trace:
                 raise
             finally:
                 span.set_attribute('agentforge.elapsed_ms', (time.monotonic() - start) * 1000)
+                _ACTIVE.reset(active)
 
     def run(self, run_id):
         return hashlib.sha256(run_id.encode()).hexdigest()
+
+
+def observe(operation):
+    active = _ACTIVE.get()
+    return active.span(operation) if active else nullcontext()
+
+
+@lru_cache(maxsize=1)
+def configured_trace(endpoint):
+    return Trace.otlp(endpoint)
+
+
+def traced(operation, *, entry=False):
+    def decorate(function):
+        @wraps(function)
+        def invoke(*args, **kwargs):
+            result = observe(operation)
+            endpoint = os.environ.get('HARNESS_OTLP_TRACES_ENDPOINT') if entry and not _ACTIVE.get() else None
+            if endpoint:
+                result = configured_trace(endpoint).span(operation)
+            with result:
+                return function(*args, **kwargs)
+        return invoke
+    return decorate
 
 
 def propagation_headers():

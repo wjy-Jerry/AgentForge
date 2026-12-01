@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 import hashlib
 import json
@@ -18,6 +19,7 @@ from harness.runtime_store import encode
 class ToolCall:
     name: str
     arguments: dict
+    call_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,7 @@ class Final:
 
 @dataclass(frozen=True)
 class ModelReply:
-    action: ToolCall | Final
+    action: ToolCall | tuple[ToolCall, ...] | Final
     input_tokens: int
     output_tokens: int
 
@@ -68,6 +70,7 @@ class RuntimeState(TypedDict):
     result: NotRequired[object]
     artifact: NotRequired[str]
     final_answer: NotRequired[object]
+    queued: NotRequired[list[dict]]
 
 
 RuntimeEvent = tuple[str, dict]
@@ -127,18 +130,19 @@ class ExecutionPolicy:
 
 
 class NativeRuntime:
-    """Execute one registered tool per model decision. Writes always require approval."""
+    """Execute validated model decisions and require approval for each write."""
 
     def __init__(self, model: ModelProvider, tools: ToolRegistry, checkpoint: CheckpointStore, *,
                  version: str, policy: ExecutionPolicy = ExecutionPolicy(),
                  verifier: Verifier | None = None, context: ContextProvider | None = None,
-                 artifacts: ArtifactStore | None = None):
+                 artifacts: ArtifactStore | None = None, trace=None):
         if not version or any(not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}', n) or tool.effect not in ('read', 'write')
                               for n, tool in tools.items()):
             raise ValueError('Invalid runtime version or tool registration')
         self.model, self.tools, self.checkpoint = model, dict(tools), checkpoint
         self.version, self.policy, self.verifier = version, policy, verifier
         self.context, self.artifacts = context, artifacts
+        self.trace = trace
         self.tool_specs = encode([{'name': name, 'effect': tool.effect, 'description': tool.description,
                                    'input_schema': tool.input_schema or {'type': 'object'}}
                                   for name, tool in sorted(self.tools.items())])
@@ -170,7 +174,15 @@ class NativeRuntime:
                 self._save(run_id, state, 'run_started')
             if state['fingerprint'] != fingerprint:
                 raise ValueError('Checkpoint belongs to another task or runtime configuration')
-            return self._loop(run_id, state, approval, cancelled)
+            with self.trace.span('agentforge.run') if self.trace else nullcontext() as span:
+                if span:
+                    span.set_attribute('agentforge.run_id_sha256', self.trace.run(run_id))
+                result = self._loop(run_id, state, approval, cancelled)
+                if span:
+                    span.set_attribute('agentforge.result.status', result['status'])
+                    span.set_attribute('agentforge.result.model_calls', result['model_calls'])
+                    span.set_attribute('agentforge.result.tool_calls', result['tool_calls'])
+                return result
 
     def _save(self, run_id, state, event, **metadata):
         try:
@@ -269,28 +281,57 @@ class NativeRuntime:
         state['pending'] = {'kind': 'model', 'ordinal': state['model_calls']}
         self._save(run_id, state, 'budget_reserved', tokens=reserved)
         self._save(run_id, state, 'model_requested', ordinal=state['model_calls'])
-        reply = self.model.respond(messages, tools, max_output_tokens=output, timeout=timeout)
+        with self.trace.span('agentforge.model') if self.trace else nullcontext() as span:
+            reply = self.model.respond(messages, tools, max_output_tokens=output, timeout=timeout)
+            if span and type(reply.input_tokens) is int and type(reply.output_tokens) is int:
+                span.set_attribute('gen_ai.usage.input_tokens', reply.input_tokens)
+                span.set_attribute('gen_ai.usage.output_tokens', reply.output_tokens)
         if (type(reply.input_tokens) is not int or type(reply.output_tokens) is not int
                 or not 0 <= reply.input_tokens <= incoming or not 0 <= reply.output_tokens <= output):
             raise ValueError('Model exceeded its token reservation')
         action = reply.action
         if isinstance(action, Final):
             value = self._payload(action.value)
-        elif isinstance(action, ToolCall) and action.name in self.tools and isinstance(action.arguments, dict):
-            arguments = self._payload(self.tools[action.name].validate(self._payload(action.arguments)))
-            if not isinstance(arguments, dict):
-                raise ValueError('Tool arguments must be an object')
         else:
-            raise ValueError('Invalid model action')
+            calls = action if isinstance(action, tuple) else (action,)
+            if not 1 <= len(calls) <= min(16, self.policy.steps - state['steps'],
+                                         self.policy.tool_calls - state['tool_calls']):
+                raise ValueError('Tool turn exceeds remaining invocation budget')
+            staged = self._calls(run_id, state, calls)
         state['tokens'] += reply.input_tokens + reply.output_tokens - reserved
         state['pending'] = None
         if isinstance(action, Final):
             state['final_answer'] = value
             self._save(run_id, state, 'model_completed', action_type='final')
             return None
+        state['action'], *remaining = staged
+        if staged[0].get('call_id') is not None:
+            state['messages'].append({'role': 'assistant', 'calls': [
+                {'id': a['call_id'], 'name': a['name'], 'arguments': a['arguments']} for a in staged]})
+        if remaining:
+            state['queued'] = remaining
+        self._save(run_id, state, 'model_completed', action_type='tool', tool_count=len(staged))
+
+    def _calls(self, run_id, state, calls):
+        staged = []
+        identifiers = {call['id'] for message in state['messages'] for call in message.get('calls', [])}
         key = f'{run_id}:{state["model_calls"]}'
-        state['action'] = {'name': action.name, 'id': key, 'arguments': arguments, 'retries': 0, 'approved': False}
-        self._save(run_id, state, 'model_completed', action_type='tool')
+        for index, call in enumerate(calls, 1):
+            if not isinstance(call, ToolCall) or call.name not in self.tools or not isinstance(call.arguments, dict):
+                raise ValueError('Invalid model action')
+            args = self._payload(self.tools[call.name].validate(self._payload(call.arguments)))
+            if not isinstance(args, dict):
+                raise ValueError('Tool arguments must be an object')
+            item = {'name': call.name, 'id': key if len(calls) == 1 else f'{key}:{index}',
+                    'arguments': args, 'retries': 0, 'approved': False}
+            if call.call_id is not None or len(calls) > 1:
+                if (not isinstance(call.call_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', call.call_id)
+                        or call.call_id in identifiers):
+                    raise ValueError('Missing or repeated provider tool call ID')
+                identifiers.add(call.call_id)
+                item['call_id'] = call.call_id
+            staged.append(item)
+        return self._payload(staged)
 
     def _tool(self, run_id, state, timeout):
         action = state['action']
@@ -304,8 +345,20 @@ class NativeRuntime:
         state['tool_calls'] += 1
         state['pending'] = {'kind': tool.effect, 'action': key}
         self._save(run_id, state, 'tool_started', action=key, tool=action['name'])
-        value = self._payload(tool.invoke(self._payload(action['arguments']), Invocation(key, timeout)))
-        state['messages'].extend([{'role': 'assistant', 'tool': action['name'], 'arguments': action['arguments']},
-                                  {'role': 'tool', 'tool': action['name'], 'result': value}])
-        state.update(action=None, pending=None)
+        with self.trace.span('agentforge.tool') if self.trace else nullcontext() as span:
+            if span:
+                span.set_attribute('gen_ai.tool.name', action['name'])
+                span.set_attribute('agentforge.effect', tool.effect)
+            value = self._payload(tool.invoke(self._payload(action['arguments']), Invocation(key, timeout)))
+        result = {'role': 'tool', 'tool': action['name'], 'result': value}
+        if 'call_id' in action:
+            result['call_id'] = action['call_id']
+        else:
+            state['messages'].append({'role': 'assistant', 'tool': action['name'], 'arguments': action['arguments']})
+        state['messages'].append(result)
+        queued = state.get('queued', [])
+        following = queued.pop(0) if queued else None
+        if not queued:
+            state.pop('queued', None)
+        state.update(action=following, pending=None)
         self._save(run_id, state, 'tool_completed', action=key)

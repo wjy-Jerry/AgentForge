@@ -241,7 +241,11 @@ class MeteredAdapter(OpenAIAdapter):
             raise ValueError('Native tool transport requires a configured model and a no-retry provider ledger.')
 
         def send(payload, timeout):
-            response = self._request(self._client.chat.completions.create, **payload, timeout=timeout)
+            def create(**request):
+                request['timeout'] = min(timeout, request.get('timeout', timeout))
+                return self._client.chat.completions.create(**request)
+
+            response = self._request(create, **payload, timeout=timeout)
             return response.model_dump()
 
         return FunctionModel(model, send, multiple_tools=multiple_tools)

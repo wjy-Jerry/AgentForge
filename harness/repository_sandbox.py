@@ -36,6 +36,11 @@ report = Path("/tmp/pytest.xml")
 log = Path("/tmp/pytest.log")
 shutil.copytree("/snapshot", "/tmp/repository")
 os.chdir("/tmp/repository")
+source_version = os.environ.get("FORGE_PYTEST_SOURCE_VERSION")
+if source_version and not Path("src/_pytest/_version.py").exists():
+    from setuptools_scm import get_version
+
+    get_version(root="/tmp/repository", fallback_version=source_version, write_to="src/_pytest/_version.py")
 if mode == "reproduction":
     marker = "HARNESS_REPRODUCTION_OUTCOME="
     with log.open("w+b") as stream:
@@ -155,10 +160,11 @@ def _snapshot(path: Path) -> Path:
 class RepositoryDocker:
     """Validate Python projects with pytest in a fresh, offline container."""
 
-    def __init__(self, executable="docker", image="agent-harness-runner:local", cancelled=None):
+    def __init__(self, executable="docker", image="agent-harness-runner:local", cancelled=None, *, private_shm=False):
         self.executable = executable
         self.image = image
         self.cancelled = cancelled
+        self.private_shm = private_shm
         self._image_id: str | None = None
 
     def _env(self):
@@ -203,6 +209,7 @@ class RepositoryDocker:
         if reproduction is not None:
             mounts.extend(["--mount", f"type=bind,source={reproduction},target=/verification/reproduction.py,readonly"])
         mode = "reproduction" if reproduction is not None else "hidden" if hidden is not None else "public"
+        private_shm = ["--tmpfs", "/dev/shm:rw,nosuid,nodev,noexec,size=16m,mode=1777"] if self.private_shm else []
         return [
             self.executable, "run", "--rm", "--init", "--name", name, "--pull", "never",
             "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -211,7 +218,7 @@ class RepositoryDocker:
             "--log-opt", "compress=false", "--user", "65532:65532", "--pids-limit", "64",
             "--cpus", "1", "--memory", "512m", "--memory-swap", "512m",
             "--ulimit", "fsize=16777216:16777216", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=128m",
-            *mounts, "--workdir", "/tmp", "--env", "HOME=/tmp", "--env", "PYTHONUTF8=1",
+            *private_shm, *mounts, "--workdir", "/tmp", "--env", "HOME=/tmp", "--env", "PYTHONUTF8=1",
             "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
             "--env", "PYTHONPATH=/tmp/repository:/tmp/repository/src", "--entrypoint", "python",
             identity, "-I", "-c", _PROGRAM, selector or "", mode,

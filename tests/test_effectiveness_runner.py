@@ -75,3 +75,28 @@ def test_authorized_cli_enforces_provider_gate_without_dispatch(tmp_path, monkey
                                     '--ids', task, '--execute-authorized', '--profiles', str(profiles)])
     with pytest.raises(ValueError, match='one configured model'):
         main()
+
+
+def test_long_issue_is_preserved_and_provider_caps_still_apply(tmp_path):
+    from evaluation.phase6_budget import ExperimentBudgetExceeded, ProviderBudget
+    from harness.context_budget import ContextItem, pack_context
+    from harness.repository_profiles import Profile
+
+    issue = "\n" + ("Full issue line.\r\n" * 1300) + "\n"
+    profile = Profile(source=tmp_path, commit="a" * 40, issue=issue,
+                      hidden=tmp_path / "acceptance.py", write_roots=["src"])
+    assert profile.issue == issue
+
+    def encoder(text):
+        return len(text.split())
+
+    packed = pack_context([ContextItem("issue", profile.issue, pinned=True)], 6500, encoder=encoder)
+    assert json.loads(packed.text)["issue"] == issue
+    ledger = ProviderBudget(tmp_path / "budget.sqlite", max_calls=1, max_tokens=18000,
+                            max_output_tokens=256, input_encoder=encoder)
+    request = {"model": "fixture", "messages": [{"role": "user", "content": packed.text}]}
+    ticket, sent = ledger.reserve(request, run_id="test", run_token_limit=18000)
+    assert sent["messages"] == request["messages"] and sent["max_tokens"] == 256
+    ledger.finish(ticket, {"input_tokens": 1000, "output_tokens": 10})
+    with pytest.raises(ExperimentBudgetExceeded, match="global_call_limit"):
+        ledger.reserve(request, run_id="test", run_token_limit=18000)

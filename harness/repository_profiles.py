@@ -13,12 +13,13 @@ from harness.persistence import RunStore
 from harness.retrievalforge_client import RetrievalForgeBinding
 
 ProfileId = str
+MAX_ISSUE_CHARS = 64 * 1024
 
 
 class RepositoryRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     task: ProfileId = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
-    issue: str | None = Field(default=None, min_length=1, max_length=5000)
+    issue: str | None = Field(default=None, min_length=1, max_length=MAX_ISSUE_CHARS)
     engine: Literal["auto", "hardening", "fixed", "adaptive", "parallel"] = "auto"
     routing_policy: Literal["rules", "assisted"] = "rules"
     require_approval: bool = True
@@ -35,7 +36,7 @@ class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     source: Path
     commit: str = Field(pattern=r"^[0-9a-f]{40}$")
-    issue: str = Field(min_length=1, max_length=5000)
+    issue: str = Field(min_length=1, max_length=MAX_ISSUE_CHARS)
     hidden: Path
     write_roots: tuple[str, ...] = Field(min_length=1, max_length=12)
     test_selector: str | None = Field(default=None, max_length=240)

@@ -16,6 +16,9 @@ from evaluation.swe_lite_manifest import SECURITY_TERMS, prediction_rows
 
 # The workflow uses the same handlers under each dispatcher. D is the shared control.
 RUNNABLE = frozenset(MATRIX) - {'H-mini-adapter'}
+FROZEN_MODEL = "CS/DeepSeek-V4-Flash-FP8"
+FROZEN_RUNNER = "agent-harness-runner:pytest-7490-frozen"
+FROZEN_TOKENIZER_SHA256 = "08f9f37ca37fdc4f5fd36d5cf4d3b0e8392edb4e894fd10cc0d70b4957c8633cf"
 
 
 def digest(value):
@@ -84,7 +87,16 @@ def execute(study, tasks, output, generate, retry=False):
         predictions(store, tasks, output)
 
 
-def live_generator(study, profiles, output, image):
+def load_frozen_tokenizer(path):
+    from tokenizers import Tokenizer
+
+    if path.stat().st_size > 32 * 1024**2 or digest(path.read_bytes()) != FROZEN_TOKENIZER_SHA256:
+        raise ValueError('The pinned DeepSeek tokenizer digest did not match')
+    tokenizer = Tokenizer.from_file(str(path))
+    return lambda text: len(tokenizer.encode(text, add_special_tokens=False).ids)
+
+
+def live_generator(study, profiles, output, image, *, tokenizer=None):
     from app.config import get_settings
     from evaluation.phase6_budget import ProviderBudget
     from harness.repository_profiles import Profile, RepositoryRunRequest
@@ -95,14 +107,23 @@ def live_generator(study, profiles, output, image):
     roles = (settings.design_model, settings.code_model, settings.test_model)
     if not settings.has_openai_key or not roles[0] or len(set(roles)) != 1:
         raise ValueError('Live paired study requires one configured model for all roles')
-    backend = RepositoryDocker(image=image)
+    encoder = None
+    if tokenizer is not None:
+        if roles[0] != FROZEN_MODEL or not settings.openai_base_url:
+            raise ValueError('The pinned tokenizer requires the frozen school chat model')
+        encoder = load_frozen_tokenizer(tokenizer)
+        study['tokenizer_sha256'] = FROZEN_TOKENIZER_SHA256
+    private_shm = image == FROZEN_RUNNER
+    backend = RepositoryDocker(image=image, private_shm=private_shm)
     study['runner_image_id'] = backend.probe()
+    if private_shm:
+        study['sandbox_private_shm_bytes'] = 16 * 1024**2
     study['model'] = roles[0]
     study['endpoint_sha256'] = digest((settings.openai_base_url or 'default').encode())
     # This intentionally contains no evaluator knowledge. The official grader runs separately.
     sentinel = output / 'public-only-sentinel.py'
-    allowed_events = {'model_call_started', 'model_call', 'provider_budget_denied',
-                      'repository_tool_started', 'repository_tool_finished', 'route_terminal'}
+    allowed_events = {'model_call_started', 'model_call', 'provider_budget_denied', 'model_response_invalid',
+                      'repository_tool_started', 'repository_tool_finished', 'route_terminal', 'external_retrieval'}
     budget = None
     normalized = {}
     for cell in study['cells']:
@@ -120,7 +141,7 @@ def live_generator(study, profiles, output, image):
         nonlocal budget
         if budget is None:
             budget = ProviderBudget(output / 'provider.sqlite', max_calls=study['budget']['calls'],
-                                    max_tokens=study['budget']['tokens'], max_output_tokens=4096)
+                                    max_tokens=study['budget']['tokens'], max_output_tokens=4096, input_encoder=encoder)
             budget.recover_interrupted()
         output.mkdir(exist_ok=True, parents=True)
         _atomic(sentinel, 'def test_can_execute_in_container():\n    assert True\n')
@@ -143,7 +164,7 @@ def live_generator(study, profiles, output, image):
             event_counts[kind] += 1
             if kind in allowed_events:
                 keys = {'ordinal', 'model', 'response_model', 'input_tokens', 'output_tokens', 'cached_input_tokens',
-                        'duration_ms', 'estimated_cost_usd', 'error_class', 'reason', 'tool'}
+                        'duration_ms', 'estimated_cost_usd', 'error_class', 'reason', 'tool', 'status', 'snapshot'}
                 store.emit(run_id, kind, {key: data[key] for key in keys & data.keys()})
 
         deadline = time.perf_counter() + cell['seconds']
@@ -211,6 +232,7 @@ def main():
     cli.add_argument('--ids', nargs='+', required=True)
     cli.add_argument('--tier', choices=('tight', 'standard'), default='standard')
     cli.add_argument('--profiles', type=Path)
+    cli.add_argument('--tokenizer', type=Path, help='Pinned local tokenizer JSON for the frozen school model')
     cli.add_argument('--image', default='agent-harness-runner:local')
     cli.add_argument('--execute-authorized', action='store_true')
     cli.add_argument('--retry', action='store_true')
@@ -236,7 +258,7 @@ def main():
     output = args.output.resolve()
     blob = args.profiles.read_bytes()
     planned['profiles_sha256'] = digest(blob)
-    generator = live_generator(planned, json.loads(blob), output, args.image)
+    generator = live_generator(planned, json.loads(blob), output, args.image, tokenizer=args.tokenizer)
     execute(planned, tasks, output, generator, retry=args.retry)
 
 

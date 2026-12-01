@@ -44,6 +44,8 @@ class ReadTool(BaseModel):
     name: Literal["list", "read", "search", "dependencies"]
     argument: str = Field(max_length=230)
     start_line: int = Field(default=1, ge=1, le=20000)
+    offset: int = Field(default=0, ge=0, le=512 * 1024,
+                        description="Use next_offset to continue reading the same line range")
 
 
 class WorkItem(BaseModel):
@@ -216,8 +218,15 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
 
     def call(schema, purpose, system, items, role, *, memories=()):
         guard()
-        encoder = token_counter_for_model(getattr(settings, f"{role}_model", None))
+        budget = getattr(getattr(model, "ledger", None), "global_budget", None)
+        encoder = getattr(budget, "input_encoder", None) or token_counter_for_model(
+            getattr(settings, f"{role}_model", None))
         limit = min(FOCUSED_CONTEXT_LIMIT, profile.context_token_limit) if focused else profile.context_token_limit
+        if getattr(budget, "input_encoder", None) is not None:
+            allowance = model.user_content_allowance(f"{_BOUNDARY} {system}", schema,
+                                                     {"node_id": role, "purpose": purpose})
+            if allowance is not None:
+                limit = min(limit, allowance)
         balanced = profile.context_allocation == 'balanced'
         if profile.context_order == "fifo":
             items = [replace(item, priority=0) for item in items]
@@ -538,8 +547,8 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
     def read_tool(tool):
         if tool.name == "read":
             if tool.argument in state["changes"]:
-                return _edited_excerpt(repo, tool.argument, state["changes"], start=tool.start_line)
-            return repo.read(tool.argument, start=tool.start_line, limit=100)
+                return _edited_excerpt(repo, tool.argument, state["changes"], start=tool.start_line, offset=tool.offset)
+            return repo.read(tool.argument, start=tool.start_line, limit=100, offset=tool.offset)
         if tool.name == "dependencies":
             return {"path": tool.argument, "dependencies": repo.dependencies(tool.argument)}
         if tool.name == "search":
@@ -568,7 +577,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                                      source="controller_path_policy"))
         stale_overlay = profile.retrievalforge and state.get('read_workspace') != version
         if stale_overlay or not state.get("reads") or state["strategy"] in {"adaptive", "parallel"} and state.get("refresh"):
-            fetched = [read_once(("plan_read", tool.name, tool.argument, tool.start_line,
+            fetched = [read_once(("plan_read", tool.name, tool.argument, tool.start_line, tool.offset,
                                   file_revision(tool.argument) if tool.name == 'read' else version if profile.retrievalforge else repo.commit),
                                  tool.name, lambda tool=tool: read_tool(tool))
                        for tool in proposed.reads]
@@ -858,14 +867,17 @@ def _evidence(hits, commit):
     }) for index, row in enumerate(hits)]
 
 
-def _edited_excerpt(repo, path, changes, start=1):
+def _edited_excerpt(repo, path, changes, start=1, offset=0):
     if path in changes:
         value = changes[path]
         lines = [] if value is None else value.splitlines()[start - 1:start + 99]
-        return {"path": path, "text": "\n".join(lines)[:7200] if value is not None else None,
-                "start": start, "end": start + len(lines) - 1, "source": "candidate"}
+        view = "\n".join(lines)
+        end_offset = min(offset + 7200, len(view))
+        return {"path": path, "text": view[offset:end_offset] if value is not None else None,
+                "start": start, "end": start + len(lines) - 1, "source": "candidate",
+                "next_offset": end_offset if end_offset < len(view) else None}
     if path in repo.files:
-        return repo.read(path, start=start, limit=110)
+        return repo.read(path, start=start, limit=110, offset=offset)
     return {"path": path, "source": "absent"}
 
 

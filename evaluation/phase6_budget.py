@@ -22,7 +22,7 @@ class ExperimentBudgetExceeded(ModelBudgetExceeded):
 class ProviderBudget:
     """Reserve prompt bytes, framing, and a provider-enforced output cap before dispatch."""
 
-    def __init__(self, database: Path, *, max_calls=100, max_tokens=200_000, max_output_tokens=2048):
+    def __init__(self, database: Path, *, max_calls=100, max_tokens=200_000, max_output_tokens=2048, input_encoder=None):
         limits = (max_calls, max_tokens, max_output_tokens)
         ceilings = (100, 200_000, 16_384)
         if not all(type(value) is int and 1 <= value <= cap for value, cap in zip(limits, ceilings, strict=True)):
@@ -30,6 +30,7 @@ class ProviderBudget:
         self.database = Path(database).resolve()
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.max_calls, self.max_tokens, self.max_output_tokens = limits
+        self.input_encoder = input_encoder
         with closing(self._connect()) as db, db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS limits (
@@ -72,12 +73,24 @@ class ProviderBudget:
             raise ExperimentBudgetExceeded("unsupported_provider_request")
         request[cap_key] = output_bound = min(requested, self.max_output_tokens)
         body = {key: value for key, value in request.items() if key != "timeout"}
+        content_tokens = 0
+        if self.input_encoder is not None:
+            # Tokenizer-specific accounting is limited to plain-text chat requests.
+            messages = body.get("messages")
+            if (not isinstance(messages, list) or not 1 <= len(messages) <= 8
+                    or any(not isinstance(message, dict) or set(message) != {"role", "content"}
+                           or message["role"] not in {"system", "user", "assistant"}
+                           or not isinstance(message["content"], str) for message in messages)
+                    or set(body) - {"model", "messages", "response_format", "max_tokens", "max_completion_tokens"}):
+                raise ExperimentBudgetExceeded("unsupported_tokenized_chat_request")
+            content_tokens = sum(self.input_encoder(message["content"]) for message in messages)
+            body["messages"] = [message | {"content": ""} for message in messages]
         try:
             serialized = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as error:
             raise ExperimentBudgetExceeded("unsupported_provider_request") from error
         # Tokenizer-independent bound for a byte-based tokenizer plus undocumented server framing.
-        input_bound = len(serialized.encode("utf-8")) + 512
+        input_bound = content_tokens + len(serialized.encode("utf-8")) + 512
         return request, input_bound, output_bound
 
     def reserve(self, kwargs, *, run_id, run_token_limit=None):

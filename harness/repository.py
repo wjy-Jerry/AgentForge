@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 from harness.structural_context import MAX_SOURCE_BYTES, StructuralIndex
 
 MAX_FILES = 800
-MAX_FILE_BYTES = 256_000
+MAX_FILE_BYTES = 512 * 1024
 _CONFIG = frozenset({
     "pyproject.toml", "pytest.ini", "setup.cfg", "setup.py", "tox.ini", "requirements.txt",
     "requirements-dev.txt", ".coveragerc", ".flake8",
@@ -193,17 +193,19 @@ class Repository:
         except KeyError as error:
             raise ValueError("Path is outside the imported source snapshot") from error
 
-    def read(self, relative_path: str, start: int = 1, limit: int = 80) -> dict:
-        if not 1 <= start <= MAX_FILE_BYTES + 1 or not 1 <= limit <= 140:
+    def read(self, relative_path: str, start: int = 1, limit: int = 80, offset: int = 0) -> dict:
+        if not 1 <= start <= MAX_FILE_BYTES + 1 or not 1 <= limit <= 140 or not 0 <= offset <= MAX_FILE_BYTES:
             raise ValueError("Invalid line range for repository read")
         file = self._file(relative_path)
         lines = file.raw.decode("utf-8").splitlines()
         selected = lines[start - 1:start + limit - 1]
-        excerpt = "\n".join(selected)
+        view = "\n".join(selected)
+        end_offset = min(offset + 9000, len(view))
         return {
             "path": relative_path, "source": "git", "commit_sha": self.commit, "blob": file.blob,
             "digest": file.digest, "start": start, "end": start + len(selected) - 1,
-            "total_lines": len(lines), "text": excerpt[:9000], "truncated": len(excerpt) > 9000,
+            "total_lines": len(lines), "text": view[offset:end_offset], "truncated": end_offset < len(view),
+            "next_offset": end_offset if end_offset < len(view) else None,
         }
 
     def dependencies(self, relative_path: str) -> dict:

@@ -74,6 +74,7 @@ The controller reads committed Git objects and builds a separate candidate works
 - [Final release report and reproducibility](docs/phase8-release.md)
 - [Verified project facts](docs/verified-project-facts.md)
 - [Open-source integration, probes, and licenses](docs/phase8-components.md)
+- [Final candidate setup, AgentOps, and release notes](docs/final-validation.md)
 - [Paired evaluation and ablations](docs/phase6-evaluation.md)
 - [Memory experiments and replay controls](docs/phase7-memory.md)
 - [Earlier generation, repair, and execution audit](docs/phase3-audit.md)

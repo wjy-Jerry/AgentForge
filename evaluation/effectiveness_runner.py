@@ -123,7 +123,8 @@ def live_generator(study, profiles, output, image, *, tokenizer=None):
     # This intentionally contains no evaluator knowledge. The official grader runs separately.
     sentinel = output / 'public-only-sentinel.py'
     allowed_events = {'model_call_started', 'model_call', 'provider_budget_denied', 'model_response_invalid',
-                      'repository_tool_started', 'repository_tool_finished', 'route_terminal', 'external_retrieval'}
+                      'repository_tool_started', 'repository_tool_finished', 'route_terminal', 'external_retrieval',
+                      'repository_diagnostic', 'repository_context_denied', 'repository_stopped'}
     budget = None
     normalized = {}
     for cell in study['cells']:
@@ -164,7 +165,8 @@ def live_generator(study, profiles, output, image, *, tokenizer=None):
             event_counts[kind] += 1
             if kind in allowed_events:
                 keys = {'ordinal', 'model', 'response_model', 'input_tokens', 'output_tokens', 'cached_input_tokens',
-                        'duration_ms', 'estimated_cost_usd', 'error_class', 'reason', 'tool', 'status', 'snapshot'}
+                        'duration_ms', 'estimated_cost_usd', 'error_class', 'reason', 'tool', 'status', 'snapshot',
+                        'error', 'patch_reason', 'path', 'step', 'proposed_line', 'kind', 'stage', 'limit'}
                 store.emit(run_id, kind, {key: data[key] for key in keys & data.keys()})
 
         deadline = time.perf_counter() + cell['seconds']

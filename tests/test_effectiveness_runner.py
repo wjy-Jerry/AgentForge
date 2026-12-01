@@ -2,10 +2,11 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from evaluation.effectiveness_runner import analyze, execute, main, wave
+from evaluation.effectiveness_runner import analyze, execute, live_generator, main, wave
 from evaluation.phase6_store import ExperimentStore
 from evaluation.swe_lite_manifest import REPOSITORIES
 
@@ -75,6 +76,43 @@ def test_authorized_cli_enforces_provider_gate_without_dispatch(tmp_path, monkey
                                     '--ids', task, '--execute-authorized', '--profiles', str(profiles)])
     with pytest.raises(ValueError, match='one configured model'):
         main()
+
+
+def test_evaluation_keeps_structured_rejection_without_model_text(tmp_path, monkeypatch):
+    from app.config import Settings
+
+    data, task = scenario()
+    study, tasks = wave(data, "development", ["A"], [task], "tight")
+    settings = Settings(openai_api_key="offline-placeholder", design_model="fixture",
+                        code_model="fixture", test_model="fixture")
+    monkeypatch.setattr("app.config.get_settings", lambda: settings)
+    monkeypatch.setattr("harness.repository_sandbox.RepositoryDocker.probe", lambda _: "fixture-image")
+    monkeypatch.setattr("harness.repository_workflow.model_for",
+                        lambda *_: SimpleNamespace(ledger=SimpleNamespace(), usage=lambda: None))
+
+    def run_fixture(request, profile, workspace, emit, **kwargs):
+        emit("repository_tool_finished", {
+            "tool": "apply_patch", "error": "ValueError", "patch_reason": "missing_anchor",
+            "path": "pkg/module.py", "old": "raw rejected model text",
+        })
+        emit("repository_diagnostic", {"kind": "plan_scope_rejected", "reason": "protected_path", "step": "one"})
+        emit("repository_context_denied", {"stage": "repository_plan", "limit": 0})
+        return {"completed": False, "reason": "context_budget"}
+
+    monkeypatch.setattr("harness.repository_workflow.run_repository", run_fixture)
+    output = tmp_path / "runs"
+    generator = live_generator(study, {task: {"source": str(tmp_path / "source"), "write_roots": ["pkg"]}},
+                               output, "fixture-image")
+    execute(study, tasks, output, generator)
+    events_path, = (output / "events").glob("*.jsonl")
+    raw = events_path.read_text(encoding="utf8")
+    by_kind = {row["kind"]: row["data"] for row in map(json.loads, raw.splitlines())}
+    assert by_kind["repository_tool_finished"] == {
+        "tool": "apply_patch", "error": "ValueError", "patch_reason": "missing_anchor", "path": "pkg/module.py",
+    }
+    assert by_kind["repository_diagnostic"]["reason"] == "protected_path"
+    assert by_kind["repository_context_denied"] == {"stage": "repository_plan", "limit": 0}
+    assert "raw rejected model text" not in raw
 
 
 def test_long_issue_is_preserved_and_provider_caps_still_apply(tmp_path):

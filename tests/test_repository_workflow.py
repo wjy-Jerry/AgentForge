@@ -293,6 +293,94 @@ def test_exact_anchor_retry_preserves_prior_step_and_never_replans(target, tmp_p
     assert len([row for kind, row in events if kind == "repository_candidate"]) == 1
 
 
+def test_plan_repair_receives_a_bounded_scope_diagnostic(target, tmp_path):
+    source, profile = target
+    events = []
+
+    class ScopeModel(ScriptedModel):
+        def generate_json(self, **kwargs):
+            context = json.loads(kwargs["user"])
+            data = super().generate_json(**kwargs)
+            if kwargs["schema"] is RepositoryPlan:
+                assert "under write_roots" in kwargs["system"]
+                if self.plans == 1:
+                    data["steps"][0]["paths"] = ["test_public.py"]
+                else:
+                    assert context["previous_constraint_rejection"] == {
+                        "reason": "protected_path", "step": "helper", "path": "test_public.py",
+                    }
+            elif data["edits"][0]["path"] == "pkg/api.py":
+                data["edits"][0]["new"] = "return value() * 2"
+            return data
+
+    model = ScopeModel()
+    result = run_repository(RepositoryRunRequest(task="scope-replan", engine="adaptive"), profile, tmp_path / "run",
+                            lambda kind, row: events.append((kind, row)), model=model, backend=ScriptedTests())
+    assert model.plans == 2 and result["repairs"] == 1 and result["waiting_approval"]
+    assert not (tmp_path / "run/change.patch").exists()
+    assert git(source, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize("repair_limit", [0, 1])
+def test_patch_failure_is_atomic_and_reuses_existing_repair_limit(target, tmp_path, repair_limit):
+    _, profile = target
+    events = []
+
+    class RejectedBatchModel(ScriptedModel):
+        def generate_json(self, **kwargs):
+            context = json.loads(kwargs["user"])
+            data = super().generate_json(**kwargs)
+            if kwargs["schema"] is RepositoryPlan and self.plans == 2:
+                assert context["previous_constraint_rejection"] == {
+                    "reason": "delete_contract_rejected", "step": "helper", "path": "pkg/helpers.py",
+                }
+            if kwargs["schema"] is ChangeSet and context["step"]["id"] == "helper":
+                assert "return 1" in context["path_0"]["text"]
+                if self.plans == 1:
+                    data["edits"].append({"operation": "delete", "path": "pkg/helpers.py", "old": "", "new": ""})
+            elif kwargs["schema"] is ChangeSet:
+                data["edits"][0]["new"] = "return value() * 2"
+            return data
+
+    model = RejectedBatchModel()
+    profile = profile.model_copy(update={"repair_limit": repair_limit})
+    folder = tmp_path / "run"
+    result = run_repository(RepositoryRunRequest(task="batch-replan", engine="adaptive"), profile, folder,
+                            lambda kind, row: events.append((kind, row)), model=model, backend=ScriptedTests())
+    rejection = next(row for kind, row in events
+                     if kind == "repository_tool_finished" and row.get("patch_reason") == "delete_contract_rejected")
+    assert rejection["path"] == "pkg/helpers.py"
+    assert model.plans == 1 + repair_limit and result["repairs"] == repair_limit
+    if repair_limit:
+        assert result["waiting_approval"] and not (folder / "change.patch").exists()
+        assert len([row for kind, row in events if kind == "repository_change"]) == 2
+    else:
+        assert result["reason"] == "patch_ValueError" and not (folder / "draft.patch").exists()
+        assert not any(kind == "repository_change" for kind, _ in events)
+
+
+@pytest.mark.parametrize("allowance", [0, 12])
+def test_pinned_context_exhaustion_stops_before_model_dispatch(target, tmp_path, allowance):
+    _, profile = target
+    events = []
+
+    class NoDispatch:
+        ledger = SimpleNamespace(global_budget=SimpleNamespace(input_encoder=lambda text: len(text.encode())), calls=[])
+
+        def user_content_allowance(self, system, schema, metadata):
+            assert schema is RepositoryPlan
+            return allowance
+
+        def generate_json(self, **kwargs):
+            pytest.fail("Tight context must stop before dispatch")
+
+    result = run_repository(RepositoryRunRequest(task="tight-context", engine="adaptive"), profile,
+                            tmp_path / "run", lambda kind, row: events.append((kind, row)),
+                            model=NoDispatch(), backend=ScriptedTests())
+    assert result["reason"] == "context_budget" and result["repairs"] == 0
+    assert ("repository_context_denied", {"stage": "repository_plan", "limit": allowance}) in events
+
+
 @pytest.mark.parametrize(("candidate_limit", "request_limit"), [(1, 8), (2, 8), (2, 5)],
                          ids=["single-moderate", "alternate-moderate", "alternate-tight"])
 def test_alternate_candidate_starts_from_the_pinned_baseline(target, tmp_path, candidate_limit, request_limit):

@@ -1,10 +1,11 @@
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
-from evaluation.effectiveness_runner import analyze, execute, wave
+from evaluation.effectiveness_runner import analyze, execute, main, wave
 from evaluation.phase6_store import ExperimentStore
 from evaluation.swe_lite_manifest import REPOSITORIES
 
@@ -58,3 +59,19 @@ def test_interruption_recovery_requires_explicit_retry(tmp_path):
     wrong['tasks'][0]['test_patch'] = 'private fixture'
     with pytest.raises(ValueError, match='unblinded'):
         wave(json.dumps(wrong).encode(), 'development', ['A'], [task], 'tight')
+
+
+def test_authorized_cli_enforces_provider_gate_without_dispatch(tmp_path, monkeypatch):
+    from app.config import Settings
+    import app.config
+
+    data, task = scenario()
+    manifest = tmp_path / 'blinded.json'
+    manifest.write_bytes(data)
+    profiles = tmp_path / 'profiles.json'
+    profiles.write_text('{}', encoding='utf8')
+    monkeypatch.setattr(app.config, 'get_settings', Settings)
+    monkeypatch.setattr(sys, 'argv', ['runner', str(manifest), str(tmp_path / 'run'), '--arm', 'D',
+                                    '--ids', task, '--execute-authorized', '--profiles', str(profiles)])
+    with pytest.raises(ValueError, match='one configured model'):
+        main()

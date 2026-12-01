@@ -236,7 +236,7 @@ def main():
     output = args.output.resolve()
     blob = args.profiles.read_bytes()
     planned['profiles_sha256'] = digest(blob)
-    generator = live_generator(planned, tasks, json.loads(blob), output, args.image)
+    generator = live_generator(planned, json.loads(blob), output, args.image)
     execute(planned, tasks, output, generator, retry=args.retry)
 
 

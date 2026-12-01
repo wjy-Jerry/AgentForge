@@ -18,7 +18,7 @@ from evaluation.swe_lite_manifest import SECURITY_TERMS, prediction_rows
 RUNNABLE = frozenset(MATRIX) - {'H-mini-adapter'}
 FROZEN_MODEL = "CS/DeepSeek-V4-Flash-FP8"
 FROZEN_RUNNER = "agent-harness-runner:pytest-7490-frozen"
-FROZEN_TOKENIZER_SHA256 = "08f9f37ca37fdc4f5fd36d5cf4d3b0e8392edb4e894fd10cc0d70b4957c8633cf"
+FROZEN_TOKENIZER_SHA256 = "8f9f37ca37fdc4f5fd36d5cf4d3b0e8392edb4e894fd10cc0d70b4957c8633cf"
 
 
 def digest(value):

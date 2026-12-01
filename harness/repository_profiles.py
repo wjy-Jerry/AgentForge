@@ -52,8 +52,11 @@ class Profile(BaseModel):
     context_order: Literal["priority", "fifo"] = "priority"
     context_mode: Literal["focused", "legacy"] = "focused"
     context_allocation: Literal['priority', 'balanced'] = 'priority'
+    skills_root: Path | None = None
+    skills_mode: Literal['off', 'all', 'selected'] = 'off'
     retrieval: Literal["auto", "structural", "fts5", "none"] = "auto"
     retrievalforge: RetrievalForgeBinding | None = None
+    retrieval_rounds: Literal[1, 2, 3] = 1
     workflow_backend: Literal['langgraph', 'native'] = 'langgraph'
     review_mode: Literal["strategy", "serial", "parallel", "inline"] = "strategy"
     memory_namespace: str | None = Field(default=None, pattern=r"^mem-[0-9a-f]{64}$")
@@ -72,12 +75,16 @@ class Profile(BaseModel):
             exclude.add('workflow_backend')
         if self.retrievalforge is None:
             exclude.add("retrievalforge")
+        if self.retrieval_rounds == 1:
+            exclude.add('retrieval_rounds')
         if self.memory_namespace is None and self.memory_context_limit == 1200:
             exclude.update(("memory_namespace", "memory_context_limit"))
         if self.context_mode == "focused":
             exclude.add("context_mode")
         if self.context_allocation == 'priority':
             exclude.add('context_allocation')
+        if self.skills_mode == 'off':
+            exclude.update(('skills_root', 'skills_mode'))
         if self.repair_admission == 'fixed':
             exclude.add('repair_admission')
         if not self.repair_edit_in_place:
@@ -116,5 +123,6 @@ def load_profiles(path: Path | None = None) -> dict[str, Profile]:
         profiles[key] = profile.model_copy(update={
             "source": (path.parent / profile.source).resolve(),
             "hidden": (path.parent / profile.hidden).resolve(),
+            "skills_root": (path.parent / profile.skills_root).resolve() if profile.skills_root else None,
         })
     return profiles

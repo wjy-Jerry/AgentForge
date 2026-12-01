@@ -232,6 +232,20 @@ class MeteredAdapter(OpenAIAdapter):
     def _request(self, method, **kwargs):
         return self.ledger.invoke(method, **kwargs)
 
+    def native_function_model(self, model: str, *, multiple_tools=False):
+        """Use the existing provider ledger for non-streaming native function turns."""
+        from harness.function_model import FunctionModel
+
+        configured = (self.settings.design_model, self.settings.code_model, self.settings.test_model)
+        if not self.available or not model or model not in configured or self.ledger.retries:
+            raise ValueError('Native tool transport requires a configured model and a no-retry provider ledger.')
+
+        def send(payload, timeout):
+            response = self._request(self._client.chat.completions.create, **payload, timeout=timeout)
+            return response.model_dump()
+
+        return FunctionModel(model, send, multiple_tools=multiple_tools)
+
     def user_content_allowance(self, system, schema, metadata):
         budget = self.ledger.global_budget
         if budget is None or not self._use_chat_completions:

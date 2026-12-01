@@ -1,0 +1,60 @@
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from evaluation.effectiveness_runner import analyze, execute, wave
+from evaluation.phase6_store import ExperimentStore
+from evaluation.swe_lite_manifest import REPOSITORIES
+
+
+def scenario():
+    tasks = [{'instance_id': f'{repo.replace("/", "__")}-{i}', 'repo': repo, 'base_commit': 'a'*40,
+              'version': 'fixture', 'problem_statement': 'Repair a public data formatting bug',
+              'split': 'development' if i < 2 else 'holdout'} for repo in REPOSITORIES for i in range(6)]
+    return json.dumps({'tasks': tasks, 'revision': 'fixture'}).encode(), tasks[0]['instance_id']
+
+
+def test_blinded_wave_cache_and_official_paired_denominator(tmp_path):
+    data, task = scenario()
+    study, tasks = wave(data, 'development', ['A', 'D'], [task], 'tight')
+    assert study['budget'] == {'calls': 10, 'tokens': 36000}
+    called = []
+
+    def generate(cell, _, run_id, store):
+        called.append(cell['arm'])
+        if cell['arm'] == 'A':
+            return {'completed': False, 'reason': 'fixture_failed'}
+        patch = b'diff --git a/example.py b/example.py\n'
+        folder = store.output / 'work' / run_id
+        folder.mkdir(parents=True)
+        (folder / 'change.patch').write_bytes(patch)
+        return {'completed': True, 'patch_sha256': hashlib.sha256(patch).hexdigest(),
+                'tool_calls': 2, 'model_usage': {'input_tokens': 3, 'output_tokens': 2}}
+
+    execute(study, tasks, tmp_path, generate)
+    execute(study, tasks, tmp_path, generate)
+    assert called == ['A', 'D']
+    assert not (tmp_path / 'A.predictions.jsonl').read_text()
+    assert json.loads((tmp_path / 'D.predictions.jsonl').read_text())['instance_id'] == task
+    result = analyze(study, ExperimentStore(tmp_path, study).rows(),
+                     {'A': {'resolved_ids': []}, 'D': {'resolved_ids': [task]}})
+    assert result['A']['denominator'] == 1 and result['A']['paired_delta'] == -1
+    assert result['D']['cost_per_resolved_usd'] is None
+
+
+def test_interruption_recovery_requires_explicit_retry(tmp_path):
+    data, task = scenario()
+    study, tasks = wave(data, 'development', ['A'], [task], 'tight')
+    store = ExperimentStore(tmp_path, study)
+    with store:
+        store.begin(study['cells'][0])
+    execute(study, tasks, tmp_path, lambda *_: pytest.fail('implicit resend'))
+    assert store.rows()[0]['status'] == 'interrupted'
+    execute(study, tasks, tmp_path, lambda *_: {'completed': False}, retry=True)
+    assert len(store.rows()) == 2
+    wrong = json.loads(data)
+    wrong['tasks'][0]['test_patch'] = 'private fixture'
+    with pytest.raises(ValueError, match='unblinded'):
+        wave(json.dumps(wrong).encode(), 'development', ['A'], [task], 'tight')

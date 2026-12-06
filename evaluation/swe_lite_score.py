@@ -1,0 +1,122 @@
+"""Score pinned, blinded SWE-bench Lite predictions with the independent grader."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from evaluation.swe_lite_manifest import COMMIT, PUBLIC_FIELDS, prediction_rows, public_tasks
+
+
+def load_scoring_rows(arrow, manifest):
+    import pyarrow as pa
+    from pyarrow import ipc
+
+    if (
+        manifest.get("dataset") != "SWE-bench/SWE-bench_Lite"
+        or manifest.get("source_split") != "test"
+        or not COMMIT.fullmatch(manifest.get("revision", ""))
+    ):
+        raise ValueError("Expected a pinned SWE-bench Lite test manifest")
+    raw = arrow.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != manifest.get("source_arrow_sha256"):
+        raise ValueError("Scoring dataset SHA-256 differs from the frozen manifest")
+    with pa.BufferReader(raw) as source, ipc.open_stream(source) as stream:
+        rows = stream.read_all()
+    if public_tasks(rows.select(list(PUBLIC_FIELDS)).to_pylist()) != manifest.get("tasks"):
+        raise ValueError("Manifest tasks differ from the frozen dataset selection")
+    return rows
+
+
+def grade(arrow, manifest, ids, output, *, predictions=None):
+    if not ids or len(ids) != len(set(ids)):
+        raise ValueError("Provide distinct task IDs")
+    tasks = [task for task in manifest["tasks"] if task["instance_id"] in ids]
+    if len(tasks) != len(ids):
+        raise ValueError("Requested task is outside the frozen manifest")
+    envi = os.environ.copy()
+    for name in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "LLM_API_KEY", "HF_TOKEN"):
+        envi.pop(name, None)
+    envi.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1", PYTHON_DOTENV_DISABLED="1")
+    root = str(Path(__file__).resolve().parents[1])
+    envi["PYTHONPATH"] = os.pathsep.join(filter(None, [root, envi.get("PYTHONPATH", "")]))
+
+    if predictions is None:
+        mode, label = "gold", "gold"
+        normalized = []
+    else:
+        input_rows = [json.loads(line) for line in predictions.read_text(encoding="utf-8").splitlines()]
+        if not input_rows:
+            raise ValueError("No predictions to grade")
+        labels = {row["model_name_or_path"] for row in input_rows}
+        if len(labels) != 1:
+            raise ValueError("Expected one prediction arm per scorer run")
+        label = labels.pop()
+        patches = {row["instance_id"]: row["model_patch"].encode("utf-8") for row in input_rows}
+        if len(patches) != len(input_rows):
+            raise ValueError("Repeated prediction instance")
+        normalized = list(prediction_rows(tasks, patches, label))
+        mode = "predictions.jsonl"
+
+    rows = load_scoring_rows(arrow, manifest).to_pylist()
+    scoring_rows = [row for row in rows if row["instance_id"] in ids]
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (output / "scoring.json").write_text(json.dumps(scoring_rows), encoding="ascii")
+    if predictions is not None:
+        (output / mode).write_text(
+            "".join(json.dumps(row) + "\n" for row in normalized), encoding="utf-8"
+        )
+    command = [
+        sys.executable, "-m", "evaluation.v11_swebench_grade",
+        "--dataset_name", "scoring.json", "--split", "test",
+        "--instance_ids", *ids, "--predictions_path", mode,
+        "--run_id", "agentforge-lite", "--max_workers", "1", "--timeout", "120",
+        "--cache_level", "instance",
+    ]
+    with (output / "grader.log").open("wb") as log:
+        result = subprocess.run(command, cwd=output, env=envi, stdout=log, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise RuntimeError(f"Official grader exited {result.returncode}. See {output / 'grader.log'}")
+    report = json.loads((output / f"{label}.agentforge-lite.json").read_text(encoding="utf-8"))
+    resolved = set(report["resolved_ids"])
+    completed = set(report["completed_ids"])
+    if not resolved <= completed <= set(ids):
+        raise RuntimeError("Official grader reported task IDs outside the expected outcome")
+    if predictions is None and resolved != set(ids):
+        raise RuntimeError("Gold control did not resolve every selected task")
+    return {
+        "dataset_revision": manifest["revision"],
+        "dataset_sha256": manifest["source_arrow_sha256"],
+        "scorer": "swebench==4.1.0",
+        "mode": "candidate" if predictions is not None else "gold_control",
+        "arm": label,
+        "task_ids": ids,
+        "completed_ids": sorted(completed),
+        "resolved_ids": sorted(resolved),
+        "resolved_rate": len(resolved) / len(ids),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arrow", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--ids", nargs="+", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--gold", action="store_true")
+    inputs.add_argument("--predictions", type=Path)
+    args = parser.parse_args()
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    summary = grade(args.arrow, manifest, args.ids, args.output, predictions=args.predictions)
+    (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,79 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "arg": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "arg",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "b794406d5cd83ee41cf710847198d1b0d0fbd321895890e3ccf39c0df6f3e840"
+    },
+    "input_preflight_tokens": 1570,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"arg\": \"src/_pytest/nodes.py\",\n  \"old\": \"        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\",\n  \"new\": \"        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\\n        # Ensure xfail markers are respected even when test fails\\n        if marker_.name == 'xfail' and not self._is_xfail_ignored:\\n            self._is_xfail_ignored = True\"\n}"
+          }
+        }
+      ],
+      "created": 1796560963,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 271,
+        "prompt_tokens": 1570,
+        "total_tokens": 1841,
+        "prompt_tokens_details": {
+          "cached_tokens": 3
+        }
+      },
+      "id": "chatcmpl-tD2ddcaeA6Oyx1zVL4FeEwYbIyCteSAq",
+      "timings": {
+        "cache_n": 3,
+        "prompt_n": 1567,
+        "prompt_ms": 790.29,
+        "prompt_per_token_ms": 0.5043331206126356,
+        "prompt_per_second": 1982.8164344734212,
+        "predicted_n": 271,
+        "predicted_ms": 5362.126,
+        "predicted_per_token_ms": 19.859725925925925,
+        "predicted_per_second": 50.35316215993432
+      }
+    },
+    "elapsed_s": 6.874,
+    "charged_tokens": 1841
+  }
+]

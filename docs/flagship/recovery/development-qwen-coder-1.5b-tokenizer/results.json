@@ -1,0 +1,42 @@
+{
+  "model": "qwen-coder-1.5b",
+  "weight_sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+  "task_id": "pytest-dev__pytest-7490",
+  "base_commit": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+  "protocol": "tokenizer-diagnostic",
+  "limits": {
+    "calls": 5,
+    "tokens": 30000,
+    "tools": 24,
+    "seconds": 210,
+    "per_request_context": 12288,
+    "per_response": 512
+  },
+  "results": {
+    "harness": {
+      "patch_emitted": false,
+      "reason": "model_failure",
+      "completed": false,
+      "latency_seconds": 60.996,
+      "input_tokens": 15014,
+      "output_tokens": 1024,
+      "model_calls": 2,
+      "trace_event_counts": {
+        "repository_sandbox": 1,
+        "repository_map": 1,
+        "repository_tool_started": 3,
+        "repository_tool_finished": 3,
+        "repository_tests": 1,
+        "independent_acceptance": 1,
+        "route_decision": 1,
+        "workflow_backend": 1,
+        "context_packed": 1,
+        "model_call_started": 2,
+        "model_call": 2,
+        "model_response_invalid": 2,
+        "repository_stopped": 1,
+        "route_terminal": 1
+      }
+    }
+  }
+}

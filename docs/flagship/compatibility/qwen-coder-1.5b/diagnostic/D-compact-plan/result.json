@@ -1,0 +1,11 @@
+{
+  "reason": "plan_scope_rejected",
+  "completed": false,
+  "tool_calls": 3,
+  "patch_emitted": false,
+  "model_calls": 3,
+  "input_tokens": 7781,
+  "output_tokens": 301,
+  "missing_usage": 0,
+  "seconds": 12.037
+}

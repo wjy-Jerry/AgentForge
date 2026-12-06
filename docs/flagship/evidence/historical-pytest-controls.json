@@ -1,0 +1,26 @@
+{
+  "instance": "pytest-dev__pytest-7490",
+  "docker": "28.5.2",
+  "swebench": "4.1.0",
+  "provider_requests": 0,
+  "controls": [
+    {
+      "arm": "gold",
+      "total_instances": 1,
+      "completed_instances": 1,
+      "resolved_instances": 1,
+      "unresolved_instances": 0,
+      "error_instances": 0,
+      "raw_sha256": "ca89454ebac77bcef4a570b59b26ee071fe8fc4599a40bd4dc22ca593e3d96da"
+    },
+    {
+      "arm": "inert-baseline",
+      "total_instances": 1,
+      "completed_instances": 1,
+      "resolved_instances": 0,
+      "unresolved_instances": 1,
+      "error_instances": 0,
+      "raw_sha256": "ef36cfd6dd939bdbe4b70c332f61e24040e551c7f444525ab910dd99a0a23635"
+    }
+  ]
+}

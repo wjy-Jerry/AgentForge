@@ -1,0 +1,19 @@
+{
+  "case": "gateway-512-rejects-1024",
+  "http": 400,
+  "input_preflight": 7219,
+  "requested_output": 1024,
+  "port": 19602,
+  "elapsed_s": 0.052,
+  "request": {
+    "response_format": {
+      "type": "json_object"
+    },
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 1024,
+    "message_content_sha256": "dec0bf706c128568466bc2faf4454c0daa01e92b90ca276a68ed248f28ac7a67"
+  },
+  "raw_response": "{\"error\":{\"message\":\"Output budget exceeds the model limit\",\"type\":\"modelserve_error\",\"code\":\"400\"}}"
+}

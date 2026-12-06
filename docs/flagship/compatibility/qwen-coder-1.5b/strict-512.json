@@ -1,0 +1,69 @@
+{
+  "case": "strict-512",
+  "http": 200,
+  "input_preflight": 7219,
+  "requested_output": 512,
+  "port": 19601,
+  "elapsed_s": 4.061,
+  "request": {
+    "response_format": {
+      "type": "json_object"
+    },
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 512,
+    "message_content_sha256": "dec0bf706c128568466bc2faf4454c0daa01e92b90ca276a68ed248f28ac7a67"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "length",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"acceptance\": [\n    \"pytest 6.0.0rc0 raises an error when dynamically adding an xfail marker in test no longer ignores failure\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest-5.4.3\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest-6.0.0rc1\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"test_foo.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"test_foocompare.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"test_caching.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"test_50.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"test_excinfo.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"src/_pytest/mark\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"testing/code/test_excinfo.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"1\",\n      \"goal\": \"Add an xfail marker to the test `test_xfail_test` in `test_foo.py` using pytest 6.0.0rc1\",\n      \"after\": [],\n     "
+        }
+      }
+    ],
+    "created": 1796559596,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 512,
+      "prompt_tokens": 7219,
+      "total_tokens": 7731,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "id": "chatcmpl-PBWaSJGu3KCUP7BWFnPkJHBzt2PbkzaA",
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 7219,
+      "prompt_ms": 773.465,
+      "prompt_per_token_ms": 0.10714295608810084,
+      "prompt_per_second": 9333.324714111175,
+      "predicted_n": 512,
+      "predicted_ms": 3229.077,
+      "predicted_per_token_ms": 6.319133072407046,
+      "predicted_per_second": 158.24955552314174
+    }
+  },
+  "finish_reason": "length",
+  "usage": {
+    "completion_tokens": 512,
+    "prompt_tokens": 7219,
+    "total_tokens": 7731,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "strict": {
+    "parsed": false,
+    "failure": "JSONDecodeError",
+    "detail": "Expecting property name enclosed in double quotes: line 78 column 6 (char 1564)"
+  },
+  "usage_sum_ok": true
+}

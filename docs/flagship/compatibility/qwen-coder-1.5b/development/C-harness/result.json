@@ -1,0 +1,11 @@
+{
+  "reason": "model_failure",
+  "completed": false,
+  "tool_calls": 3,
+  "patch_emitted": false,
+  "model_calls": 2,
+  "input_tokens": 7746,
+  "output_tokens": 4096,
+  "missing_usage": 0,
+  "seconds": 38.008
+}

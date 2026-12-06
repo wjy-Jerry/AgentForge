@@ -1,0 +1,15 @@
+{
+  "analysis": "Independent post-hoc checks after decoding the previously recorded responses. No new inference or change to strict results.",
+  "expression_after_extracting_single_return": {
+    "protocol_valid": true,
+    "functional_candidate": true,
+    "checks_passed": 4,
+    "checks_total": 4
+  },
+  "structured_after_removing_markdown_fences": {
+    "protocol_valid": true,
+    "functional_candidate": false,
+    "checks_passed": 3,
+    "checks_total": 4
+  }
+}

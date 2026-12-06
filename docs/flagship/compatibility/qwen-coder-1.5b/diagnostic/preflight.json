@@ -1,0 +1,14 @@
+{
+  "exit_code": 0,
+  "counts": {
+    "tests": 104,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "failures": [],
+  "output": "........................................................................ [ 69%]\n................................                                         [100%]\n=============================== warnings summary ===============================\nsrc/_pytest/junitxml.py:446\n  /tmp/repository/src/_pytest/junitxml.py:446: PytestDeprecationWarning: The 'junit_family' default value will change to 'xunit2' in pytest 6.0. See:\n    https://docs.pytest.org/en/stable/deprecations.html#junit-family-default-value-change-to-xunit2\n  for more information.\n    _issue_warning_captured(deprecated.JUNIT_XML_DEFAULT_FAMILY, config.hook, 2)\n\ntesting/test_assertion.py::test_assert_tuple_warning\ntesting/test_assertion.py::test_assert_tuple_warning\n  /tmp/repository/src/_pytest/compat.py:340: PytestDeprecationWarning: The TerminalReporter.writer attribute is deprecated, use TerminalReporter._tw instead at your own risk.\n  See https://docs.pytest.org/en/stable/deprecations.html#terminalreporter-writer for more information.\n    return getattr(object, name, default)\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------------------- generated xml file: /tmp/pytest.xml ----------------------\n104 passed, 3 warnings in 5.32s\n",
+  "duration_ms": 6569,
+  "error": null,
+  "reproduction_outcome": null
+}

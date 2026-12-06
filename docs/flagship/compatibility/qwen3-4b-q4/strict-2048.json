@@ -1,0 +1,69 @@
+{
+  "case": "strict-2048",
+  "http": 200,
+  "input_preflight": 7219,
+  "requested_output": 2048,
+  "port": 19601,
+  "elapsed_s": 6.541,
+  "request": {
+    "response_format": {
+      "type": "json_object"
+    },
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 2048,
+    "message_content_sha256": "dec0bf706c128568466bc2faf4454c0daa01e92b90ca276a68ed248f28ac7a67"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"acceptance\": [\n    \"Dynamic xfail markers added via `request.node.add_marker()` should be respected in pytest 6.0.1rc0, treating the test as xfailed instead of failing outright.\",\n    \"The test case that dynamically adds an xfail marker using `pytest.mark.xfail` should be marked as xfailed and not fail with an AssertionError.\",\n    \"The behavior should be consistent with pytest 5.4.3, where dynamically added xfail markers are treated as static xfail markers.\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"search\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 261,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"search\",\n      \"argument\": \"src/_pytest/mark.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"src/_pytest\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"add_xfail_marker_handling\",\n      \"goal\": \"Ensure that dynamically added xfail markers are properly recognized and handled in pytest 6.0.1rc0 by modifying the marker processing logic in nodes.py\",\n      \"paths\": [\n        \"src/_pytest/nodes.py\"\n      ],\n      \"after\": [\n        \"src/_pytest/nodes.py\"\n      ]\n    },\n    {\n      \"id\": \"verify_marker_propagation\",\n      \"goal\": \"Verify that the dynamically added xfail marker is correctly propagated and respected during test execution by checking the marker handling in the mark module\",\n      \"paths\": [\n        \"src/_pytest/mark.py\"\n      ],\n      \"after\": [\n        \"src/_pytest/mark.py\"\n      ]\n    }\n  ]\n}"
+        }
+      }
+    ],
+    "created": 1796560919,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 386,
+      "prompt_tokens": 7219,
+      "total_tokens": 7605,
+      "prompt_tokens_details": {
+        "cached_tokens": 7218
+      }
+    },
+    "id": "chatcmpl-oPafR3Z512GSF7rSKarkOMD5ZDPq1LB2",
+    "timings": {
+      "cache_n": 7218,
+      "prompt_n": 1,
+      "prompt_ms": 19.947,
+      "prompt_per_token_ms": 19.947,
+      "prompt_per_second": 50.13285205795358,
+      "predicted_n": 386,
+      "predicted_ms": 6409.956,
+      "predicted_per_token_ms": 16.649236363636366,
+      "predicted_per_second": 60.062814783752025
+    }
+  },
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 386,
+    "prompt_tokens": 7219,
+    "total_tokens": 7605,
+    "prompt_tokens_details": {
+      "cached_tokens": 7218
+    }
+  },
+  "strict": {
+    "parsed": true,
+    "schema_keys_matched": true,
+    "basic_shape": true
+  },
+  "usage_sum_ok": true
+}

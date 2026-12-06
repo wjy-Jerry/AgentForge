@@ -1,0 +1,44 @@
+{
+  "512": {
+    "schema_valid": false,
+    "failure_types": [
+      "json_invalid"
+    ]
+  },
+  "1024": {
+    "schema_valid": true,
+    "absent_paths": [
+      "src/_pytest/mark.py",
+      "src/_pytest/test_foo.py"
+    ],
+    "listed_paths": [
+      "src/_pytest/mark.py",
+      "src/_pytest/nodes.py",
+      "src/_pytest/test_foo.py"
+    ]
+  },
+  "2048": {
+    "schema_valid": true,
+    "absent_paths": [
+      "src/_pytest/mark.py",
+      "src/_pytest/test_foo.py"
+    ],
+    "listed_paths": [
+      "src/_pytest/mark.py",
+      "src/_pytest/nodes.py",
+      "src/_pytest/test_foo.py"
+    ]
+  },
+  "4096": {
+    "schema_valid": true,
+    "absent_paths": [
+      "src/_pytest/mark.py",
+      "src/_pytest/test_foo.py"
+    ],
+    "listed_paths": [
+      "src/_pytest/mark.py",
+      "src/_pytest/nodes.py",
+      "src/_pytest/test_foo.py"
+    ]
+  }
+}

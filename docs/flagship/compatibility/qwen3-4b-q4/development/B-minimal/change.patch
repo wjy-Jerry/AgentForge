@@ -1,0 +1,17 @@
+diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py
+--- a/src/_pytest/nodes.py
++++ b/src/_pytest/nodes.py
+@@ -282,6 +282,13 @@
+         else:
+             self.own_markers.insert(0, marker_.mark)
+ 
++        # Ensure that xfail markers are respected during test execution
++        # If the node has an xfail marker, the test should be treated as xfail
++        if marker_.name == 'xfail':
++            self._xfail = True
++            self._xfail_reason = marker_.args.get('reason') or 'unknown'
++            self._xfail_is_dynamic = True
++
+     def iter_markers(self, name: Optional[str] = None) -> Iterator[Mark]:
+         """
+         :param name: if given, filter the results by the name attribute

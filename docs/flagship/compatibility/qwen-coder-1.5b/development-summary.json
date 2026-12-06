@@ -1,0 +1,107 @@
+{
+  "protocol": {
+    "model": "qwen-coder-1.5b",
+    "weight_sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+    "task": "pytest-dev__pytest-7490",
+    "base": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+    "context": 16384,
+    "output_cap": 2048,
+    "calls": 7,
+    "total_tokens": 45000,
+    "tool_limit": 24,
+    "wall_time_s": 180,
+    "original_issue_sha256": "9a5e8c33368dc3bbe9c5f03d3136a574cebede61fea6c575d39ddf108b92d947",
+    "public_context_sha256": "4d266eb0ccd09ba7b7e1e8f45f777c7584a68107ae5f20d07cdfbf555d1960f4",
+    "input_policy": "Remove only Markdown details blocks containing the reporter's pip list command for all arms",
+    "same_public_test": "testing/test_assertion.py",
+    "scoring": "independent SWE-bench 4.1.0"
+  },
+  "arms": {
+    "A-one-shot": {
+      "result": {
+        "patch_emitted": false,
+        "failure": "unchanged_replacement",
+        "tool_calls": 1,
+        "model_calls": 1,
+        "input_tokens": 1570,
+        "output_tokens": 967,
+        "missing_usage": 0,
+        "seconds": 6.244
+      },
+      "usage": {
+        "dispatched": 1,
+        "missing": 0,
+        "known": {
+          "prompt_tokens": 1570,
+          "completion_tokens": 967,
+          "total_tokens": 2537
+        },
+        "finish_reasons": [
+          "stop"
+        ]
+      },
+      "submitted": false,
+      "official": null
+    },
+    "B-minimal": {
+      "result": {
+        "patch_emitted": false,
+        "tool_calls": 6,
+        "public_test_passed": null,
+        "model_calls": 7,
+        "input_tokens": 11721,
+        "output_tokens": 2254,
+        "missing_usage": 0,
+        "seconds": 42.17
+      },
+      "usage": {
+        "dispatched": 7,
+        "missing": 0,
+        "known": {
+          "prompt_tokens": 11721,
+          "completion_tokens": 2254,
+          "total_tokens": 13975
+        },
+        "finish_reasons": [
+          "length",
+          "stop",
+          "stop",
+          "stop",
+          "stop",
+          "stop",
+          "stop"
+        ]
+      },
+      "submitted": false,
+      "official": null
+    },
+    "C-harness": {
+      "result": {
+        "reason": "model_failure",
+        "completed": false,
+        "tool_calls": 3,
+        "patch_emitted": false,
+        "model_calls": 2,
+        "input_tokens": 7746,
+        "output_tokens": 4096,
+        "missing_usage": 0,
+        "seconds": 38.008
+      },
+      "usage": {
+        "dispatched": 2,
+        "missing": 0,
+        "known": {
+          "prompt_tokens": 7746,
+          "completion_tokens": 4096,
+          "total_tokens": 11842
+        },
+        "finish_reasons": [
+          "length",
+          "length"
+        ]
+      },
+      "submitted": false,
+      "official": null
+    }
+  }
+}

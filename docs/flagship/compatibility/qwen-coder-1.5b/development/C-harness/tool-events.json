@@ -1,0 +1,1421 @@
+[
+  {
+    "kind": "repository_sandbox",
+    "data": {
+      "image_id": "sha256:0de63d85394e049e6b9684126e2d009da88f2ddd4f06dbf0e5549354a58c9643"
+    }
+  },
+  {
+    "kind": "repository_map",
+    "data": {
+      "commit_sha": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+      "files": 441,
+      "source_bytes": 3461485,
+      "top_level": {
+        "doc": 208,
+        "testing": 138,
+        "src": 61,
+        ".": 14,
+        "changelog": 7,
+        "scripts": 6,
+        "bench": 5,
+        "extra": 2
+      },
+      "tests": [
+        "doc/en/conftest.py",
+        "doc/en/example/assertion/global_testmodule_config/conftest.py",
+        "doc/en/example/assertion/global_testmodule_config/test_hello_world.py",
+        "doc/en/example/assertion/test_failures.py",
+        "doc/en/example/assertion/test_setup_flow_example.py",
+        "doc/en/example/conftest.py",
+        "doc/en/example/fixtures/test_fixtures_order.py",
+        "doc/en/example/nonpython/conftest.py",
+        "testing/acceptance_test.py",
+        "testing/code/test_code.py",
+        "testing/code/test_excinfo.py",
+        "testing/code/test_source.py",
+        "testing/conftest.py",
+        "testing/deprecated_test.py",
+        "testing/example_scripts/collect/collect_init_tests/tests/test_foo.py",
+        "testing/example_scripts/collect/package_infinite_recursion/conftest.py",
+        "testing/example_scripts/collect/package_infinite_recursion/tests/test_basic.py",
+        "testing/example_scripts/collect/package_init_given_as_arg/pkg/test_foo.py",
+        "testing/example_scripts/config/collect_pytest_prefix/conftest.py",
+        "testing/example_scripts/config/collect_pytest_prefix/test_foo.py",
+        "testing/example_scripts/conftest_usageerror/conftest.py",
+        "testing/example_scripts/dataclasses/test_compare_dataclasses.py",
+        "testing/example_scripts/dataclasses/test_compare_dataclasses_field_comparison_off.py",
+        "testing/example_scripts/dataclasses/test_compare_dataclasses_verbose.py",
+        "testing/example_scripts/dataclasses/test_compare_recursive_dataclasses.py",
+        "testing/example_scripts/dataclasses/test_compare_two_different_dataclasses.py",
+        "testing/example_scripts/fixtures/custom_item/conftest.py",
+        "testing/example_scripts/fixtures/custom_item/foo/test_foo.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_conftest_funcargs_only_available_in_subdir/sub1/conftest.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_conftest_funcargs_only_available_in_subdir/sub1/test_in_sub1.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_conftest_funcargs_only_available_in_subdir/sub2/conftest.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_conftest_funcargs_only_available_in_subdir/sub2/test_in_sub2.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_detect_recursive_dependency_error.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_conftest/conftest.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_conftest/pkg/conftest.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_conftest/pkg/test_spam.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_module/conftest.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_module/test_extend_fixture_conftest_module.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_module_class.py",
+        "testing/example_scripts/fixtures/fill_fixtures/test_funcarg_basic.py"
+      ],
+      "configs": [
+        ".coveragerc",
+        "doc/en/pytest.ini",
+        "doc/en/requirements.txt",
+        "extra/setup-py.test/setup.py",
+        "pyproject.toml",
+        "setup.cfg",
+        "setup.py",
+        "testing/example_scripts/collect/collect_init_tests/pytest.ini",
+        "testing/example_scripts/pytest.ini",
+        "tox.ini"
+      ],
+      "modules": [
+        {
+          "path": "bench/manyparam.py",
+          "symbols": [
+            {
+              "name": "foo",
+              "line": 4
+            },
+            {
+              "name": "test_it",
+              "line": 9
+            },
+            {
+              "name": "test_it2",
+              "line": 13
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "bench/skip.py",
+          "symbols": [
+            {
+              "name": "test_foo",
+              "line": 6
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "doc/en/conf.py",
+          "symbols": [
+            {
+              "name": "configure_logging",
+              "line": 353
+            },
+            {
+              "name": "configure_logging.WarnLogFilter",
+              "line": 358
+            },
+            {
+              "name": "configure_logging.WarnLogFilter.filter",
+              "line": 359
+            },
+            {
+              "name": "setup",
+              "line": 376
+            }
+          ],
+          "imports": [
+            "src/_pytest/__init__.py",
+            "src/_pytest/compat.py"
+          ]
+        },
+        {
+          "path": "doc/en/example/assertion/failure_demo.py",
+          "symbols": [
+            {
+              "name": "otherfunc",
+              "line": 5
+            },
+            {
+              "name": "somefunc",
+              "line": 9
+            },
+            {
+              "name": "otherfunc_multi",
+              "line": 13
+            },
+            {
+              "name": "test_generative",
+              "line": 17
+            },
+            {
+              "name": "TestFailing",
+              "line": 22
+            },
+            {
+              "name": "TestFailing.test_simple",
+              "line": 23
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "doc/en/example/assertion/global_testmodule_config/conftest.py",
+          "symbols": [
+            {
+              "name": "pytest_runtest_setup",
+              "line": 8
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "doc/en/example/assertion/global_testmodule_config/test_hello_world.py",
+          "symbols": [
+            {
+              "name": "test_func",
+              "line": 4
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "doc/en/example/assertion/test_failures.py",
+          "symbols": [
+            {
+              "name": "test_failure_demo_fails_properly",
+              "line": 7
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "doc/en/example/assertion/test_setup_flow_example.py",
+          "symbols": [
+            {
+              "name": "setup_module",
+              "line": 1
+            },
+            {
+              "name": "TestStateFullThing",
+              "line": 5
+            },
+            {
+              "name": "TestStateFullThing.setup_class",
+              "line": 6
+            },
+            {
+              "name": "TestStateFullThing.teardown_class",
+              "line": 9
+            },
+            {
+              "name": "TestStateFullThing.setup_method",
+              "line": 12
+            },
+            {
+              "name": "TestStateFullThing.test_42",
+              "line": 15
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "doc/en/example/fixtures/test_fixtures_order.py",
+          "symbols": [
+            {
+              "name": "s1",
+              "line": 7
+            },
+            {
+              "name": "m1",
+              "line": 12
+            },
+            {
+              "name": "f1",
+              "line": 17
+            },
+            {
+              "name": "f3",
+              "line": 22
+            },
+            {
+              "name": "a1",
+              "line": 27
+            },
+            {
+              "name": "f2",
+              "line": 32
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "doc/en/example/multipython.py",
+          "symbols": [
+            {
+              "name": "python1",
+              "line": 14
+            },
+            {
+              "name": "python2",
+              "line": 20
+            },
+            {
+              "name": "Python",
+              "line": 25
+            },
+            {
+              "name": "Python.__init__",
+              "line": 26
+            },
+            {
+              "name": "Python.dumps",
+              "line": 32
+            },
+            {
+              "name": "Python.load_and_is_true",
+              "line": 48
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "doc/en/example/nonpython/conftest.py",
+          "symbols": [
+            {
+              "name": "pytest_collect_file",
+              "line": 5
+            },
+            {
+              "name": "YamlFile",
+              "line": 10
+            },
+            {
+              "name": "YamlFile.collect",
+              "line": 11
+            },
+            {
+              "name": "YamlItem",
+              "line": 19
+            },
+            {
+              "name": "YamlItem.__init__",
+              "line": 20
+            },
+            {
+              "name": "YamlItem.runtest",
+              "line": 24
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "doc/en/example/pythoncollection.py",
+          "symbols": [
+            {
+              "name": "test_function",
+              "line": 5
+            },
+            {
+              "name": "TestClass",
+              "line": 9
+            },
+            {
+              "name": "TestClass.test_method",
+              "line": 10
+            },
+            {
+              "name": "TestClass.test_anothermethod",
+              "line": 13
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "doc/en/example/xfail_demo.py",
+          "symbols": [
+            {
+              "name": "test_hello",
+              "line": 6
+            },
+            {
+              "name": "test_hello2",
+              "line": 11
+            },
+            {
+              "name": "test_hello3",
+              "line": 16
+            },
+            {
+              "name": "test_hello4",
+              "line": 21
+            },
+            {
+              "name": "test_hello5",
+              "line": 26
+            },
+            {
+              "name": "test_hello6",
+              "line": 31
+            }
+          ],
+          "imports": [
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "extra/get_issues.py",
+          "symbols": [
+            {
+              "name": "get_issues",
+              "line": 9
+            },
+            {
+              "name": "main",
+              "line": 33
+            },
+            {
+              "name": "_get_kind",
+              "line": 47
+            },
+            {
+              "name": "report",
+              "line": 55
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "scripts/publish-gh-release-notes.py",
+          "symbols": [
+            {
+              "name": "publish_github_release",
+              "line": 34
+            },
+            {
+              "name": "parse_changelog",
+              "line": 41
+            },
+            {
+              "name": "convert_rst_to_md",
+              "line": 63
+            },
+            {
+              "name": "main",
+              "line": 69
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "scripts/release-on-comment.py",
+          "symbols": [
+            {
+              "name": "InvalidFeatureRelease",
+              "line": 48
+            },
+            {
+              "name": "login",
+              "line": 62
+            },
+            {
+              "name": "get_comment_data",
+              "line": 70
+            },
+            {
+              "name": "validate_and_get_issue_comment_payload",
+              "line": 77
+            },
+            {
+              "name": "print_and_exit",
+              "line": 90
+            },
+            {
+              "name": "trigger_release",
+              "line": 95
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "scripts/release.py",
+          "symbols": [
+            {
+              "name": "announce",
+              "line": 15
+            },
+            {
+              "name": "regen",
+              "line": 69
+            },
+            {
+              "name": "fix_formatting",
+              "line": 78
+            },
+            {
+              "name": "check_links",
+              "line": 86
+            },
+            {
+              "name": "pre_release",
+              "line": 92
+            },
+            {
+              "name": "changelog",
+              "line": 110
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "scripts/towncrier-draft-to-file.py",
+          "symbols": [
+            {
+              "name": "main",
+              "line": 5
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "setup.py",
+          "symbols": [
+            {
+              "name": "main",
+              "line": 4
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "src/_pytest/_argcomplete.py",
+          "symbols": [
+            {
+              "name": "FastFilesCompleter",
+              "line": 65
+            },
+            {
+              "name": "FastFilesCompleter.__init__",
+              "line": 68
+            },
+            {
+              "name": "FastFilesCompleter.__call__",
+              "line": 71
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "src/_pytest/_code/code.py",
+          "symbols": [
+            {
+              "name": "Code",
+              "line": 53
+            },
+            {
+              "name": "Code.__init__",
+              "line": 56
+            },
+            {
+              "name": "Code.__eq__",
+              "line": 66
+            },
+            {
+              "name": "Code.path",
+              "line": 72
+            },
+            {
+              "name": "Code.fullsource",
+              "line": 90
+            },
+            {
+              "name": "Code.source",
+              "line": 96
+            }
+          ],
+          "imports": [
+            "src/_pytest/__init__.py",
+            "src/_pytest/_code/source.py",
+            "src/_pytest/_io/__init__.py",
+            "src/_pytest/_io/saferepr.py",
+            "src/_pytest/compat.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/_code/source.py",
+          "symbols": [
+            {
+              "name": "Source",
+              "line": 17
+            },
+            {
+              "name": "Source.__init__",
+              "line": 23
+            },
+            {
+              "name": "Source.__eq__",
+              "line": 37
+            },
+            {
+              "name": "Source.__getitem__",
+              "line": 45
+            },
+            {
+              "name": "Source.__getitem__",
+              "line": 49
+            },
+            {
+              "name": "Source.__getitem__",
+              "line": 53
+            }
+          ],
+          "imports": [
+            "src/_pytest/compat.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/_io/saferepr.py",
+          "symbols": [
+            {
+              "name": "_try_repr_or_str",
+              "line": 9
+            },
+            {
+              "name": "_format_repr_exception",
+              "line": 18
+            },
+            {
+              "name": "_ellipsize",
+              "line": 30
+            },
+            {
+              "name": "SafeRepr",
+              "line": 38
+            },
+            {
+              "name": "SafeRepr.__init__",
+              "line": 43
+            },
+            {
+              "name": "SafeRepr.repr",
+              "line": 48
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "src/_pytest/_io/terminalwriter.py",
+          "symbols": [
+            {
+              "name": "get_terminal_width",
+              "line": 15
+            },
+            {
+              "name": "should_do_markup",
+              "line": 25
+            },
+            {
+              "name": "TerminalWriter",
+              "line": 39
+            },
+            {
+              "name": "TerminalWriter.__init__",
+              "line": 63
+            },
+            {
+              "name": "TerminalWriter.fullwidth",
+              "line": 80
+            },
+            {
+              "name": "TerminalWriter.fullwidth",
+              "line": 86
+            }
+          ],
+          "imports": [
+            "src/_pytest/_io/wcwidth.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/_io/wcwidth.py",
+          "symbols": [
+            {
+              "name": "wcwidth",
+              "line": 5
+            },
+            {
+              "name": "wcswidth",
+              "line": 44
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "src/_pytest/assertion/__init__.py",
+          "symbols": [
+            {
+              "name": "pytest_addoption",
+              "line": 24
+            },
+            {
+              "name": "register_assert_rewrite",
+              "line": 49
+            },
+            {
+              "name": "DummyRewriteHook",
+              "line": 75
+            },
+            {
+              "name": "DummyRewriteHook.mark_rewrite",
+              "line": 78
+            },
+            {
+              "name": "AssertionState",
+              "line": 82
+            },
+            {
+              "name": "AssertionState.__init__",
+              "line": 85
+            }
+          ],
+          "imports": [
+            "src/_pytest/assertion/rewrite.py",
+            "src/_pytest/assertion/truncate.py",
+            "src/_pytest/assertion/util.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/argparsing.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/assertion/rewrite.py",
+          "symbols": [
+            {
+              "name": "AssertionRewritingHook",
+              "line": 56
+            },
+            {
+              "name": "AssertionRewritingHook.__init__",
+              "line": 59
+            },
+            {
+              "name": "AssertionRewritingHook.set_session",
+              "line": 75
+            },
+            {
+              "name": "AssertionRewritingHook.find_spec",
+              "line": 82
+            },
+            {
+              "name": "AssertionRewritingHook.create_module",
+              "line": 125
+            },
+            {
+              "name": "AssertionRewritingHook.exec_module",
+              "line": 130
+            }
+          ],
+          "imports": [
+            "src/_pytest/_io/saferepr.py",
+            "src/_pytest/assertion/__init__.py",
+            "src/_pytest/assertion/util.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/main.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/assertion/truncate.py",
+          "symbols": [
+            {
+              "name": "truncate_if_required",
+              "line": 19
+            },
+            {
+              "name": "_should_truncate_item",
+              "line": 30
+            },
+            {
+              "name": "_running_on_ci",
+              "line": 38
+            },
+            {
+              "name": "_truncate_explanation",
+              "line": 44
+            },
+            {
+              "name": "_truncate_by_char_count",
+              "line": 87
+            }
+          ],
+          "imports": [
+            "src/_pytest/nodes.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/assertion/util.py",
+          "symbols": [
+            {
+              "name": "format_explanation",
+              "line": 32
+            },
+            {
+              "name": "_split_explanation",
+              "line": 47
+            },
+            {
+              "name": "_format_lines",
+              "line": 64
+            },
+            {
+              "name": "issequence",
+              "line": 99
+            },
+            {
+              "name": "istext",
+              "line": 103
+            },
+            {
+              "name": "isdict",
+              "line": 107
+            }
+          ],
+          "imports": [
+            "src/_pytest/_code/__init__.py",
+            "src/_pytest/_io/saferepr.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/outcomes.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/cacheprovider.py",
+          "symbols": [
+            {
+              "name": "Cache",
+              "line": 56
+            },
+            {
+              "name": "Cache.for_config",
+              "line": 67
+            },
+            {
+              "name": "Cache.clear_cache",
+              "line": 74
+            },
+            {
+              "name": "Cache.cache_dir_from_config",
+              "line": 82
+            },
+            {
+              "name": "Cache.warn",
+              "line": 86
+            },
+            {
+              "name": "Cache.makedir",
+              "line": 96
+            }
+          ],
+          "imports": [
+            "src/_pytest/_io/__init__.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/fixtures.py",
+            "src/_pytest/main.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/capture.py",
+          "symbols": [
+            {
+              "name": "pytest_addoption",
+              "line": 32
+            },
+            {
+              "name": "_colorama_workaround",
+              "line": 51
+            },
+            {
+              "name": "_readline_workaround",
+              "line": 67
+            },
+            {
+              "name": "_py36_windowsconsoleio_workaround",
+              "line": 92
+            },
+            {
+              "name": "_py36_windowsconsoleio_workaround._reopen_stdio",
+              "line": 131
+            },
+            {
+              "name": "pytest_load_initial_conftests",
+              "line": 150
+            }
+          ],
+          "imports": [
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/fixtures.py",
+            "src/_pytest/nodes.py",
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/compat.py",
+          "symbols": [
+            {
+              "name": "NotSetType",
+              "line": 48
+            },
+            {
+              "name": "_format_args",
+              "line": 64
+            },
+            {
+              "name": "is_generator",
+              "line": 85
+            },
+            {
+              "name": "iscoroutinefunction",
+              "line": 90
+            },
+            {
+              "name": "is_async_function",
+              "line": 103
+            },
+            {
+              "name": "getlocation",
+              "line": 110
+            }
+          ],
+          "imports": [
+            "src/_pytest/_io/saferepr.py",
+            "src/_pytest/outcomes.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/config/__init__.py",
+          "symbols": [
+            {
+              "name": "ExitCode",
+              "line": 73
+            },
+            {
+              "name": "ConftestImportFailure",
+              "line": 96
+            },
+            {
+              "name": "ConftestImportFailure.__init__",
+              "line": 97
+            },
+            {
+              "name": "ConftestImportFailure.__str__",
+              "line": 106
+            },
+            {
+              "name": "filter_traceback_for_conftest_import_failure",
+              "line": 112
+            },
+            {
+              "name": "main",
+              "line": 123
+            }
+          ],
+          "imports": [
+            "src/_pytest/_code/__init__.py",
+            "src/_pytest/_code/code.py",
+            "src/_pytest/_io/__init__.py",
+            "src/_pytest/assertion/__init__.py",
+            "src/_pytest/cacheprovider.py",
+            "src/_pytest/compat.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/config/argparsing.py",
+          "symbols": [
+            {
+              "name": "Parser",
+              "line": 29
+            },
+            {
+              "name": "Parser.__init__",
+              "line": 38
+            },
+            {
+              "name": "Parser.processoption",
+              "line": 51
+            },
+            {
+              "name": "Parser.getgroup",
+              "line": 56
+            },
+            {
+              "name": "Parser.addoption",
+              "line": 81
+            },
+            {
+              "name": "Parser.parse",
+              "line": 97
+            }
+          ],
+          "imports": [
+            "src/_pytest/_argcomplete.py",
+            "src/_pytest/_io/__init__.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/exceptions.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/config/exceptions.py",
+          "symbols": [
+            {
+              "name": "UsageError",
+              "line": 1
+            },
+            {
+              "name": "PrintHelp",
+              "line": 5
+            }
+          ],
+          "imports": []
+        },
+        {
+          "path": "src/_pytest/config/findpaths.py",
+          "symbols": [
+            {
+              "name": "_parse_ini_config",
+              "line": 20
+            },
+            {
+              "name": "load_config_dict_from_file",
+              "line": 32
+            },
+            {
+              "name": "locate_config",
+              "line": 81
+            },
+            {
+              "name": "get_common_ancestor",
+              "line": 111
+            },
+            {
+              "name": "get_dirs_from_args",
+              "line": 134
+            },
+            {
+              "name": "get_dirs_from_args.is_option",
+              "line": 135
+            }
+          ],
+          "imports": [
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/exceptions.py",
+            "src/_pytest/outcomes.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/debugging.py",
+          "symbols": [
+            {
+              "name": "_validate_usepdb_cls",
+              "line": 27
+            },
+            {
+              "name": "pytest_addoption",
+              "line": 38
+            },
+            {
+              "name": "pytest_configure",
+              "line": 62
+            },
+            {
+              "name": "pytest_configure.fin",
+              "line": 79
+            },
+            {
+              "name": "pytestPDB",
+              "line": 89
+            },
+            {
+              "name": "pytestPDB._is_capturing",
+              "line": 98
+            }
+          ],
+          "imports": [
+            "src/_pytest/_code/__init__.py",
+            "src/_pytest/capture.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/config/exceptions.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/doctest.py",
+          "symbols": [
+            {
+              "name": "pytest_addoption",
+              "line": 64
+            },
+            {
+              "name": "pytest_unconfigure",
+              "line": 114
+            },
+            {
+              "name": "pytest_collect_file",
+              "line": 120
+            },
+            {
+              "name": "_is_setup_py",
+              "line": 134
+            },
+            {
+              "name": "_is_doctest",
+              "line": 141
+            },
+            {
+              "name": "ReprFailDoctest",
+              "line": 151
+            }
+          ],
+          "imports": [
+            "src/_pytest/_code/code.py",
+            "src/_pytest/_io/__init__.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/fixtures.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/faulthandler.py",
+          "symbols": [
+            {
+              "name": "pytest_addoption",
+              "line": 17
+            },
+            {
+              "name": "pytest_configure",
+              "line": 25
+            },
+            {
+              "name": "FaultHandlerHooks",
+              "line": 49
+            },
+            {
+              "name": "FaultHandlerHooks.pytest_configure",
+              "line": 53
+            },
+            {
+              "name": "FaultHandlerHooks.pytest_unconfigure",
+              "line": 60
+            },
+            {
+              "name": "FaultHandlerHooks._get_stderr_fileno",
+              "line": 72
+            }
+          ],
+          "imports": [
+            "src/_pytest/config/__init__.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/nodes.py",
+            "src/_pytest/store.py",
+            "src/_pytest/warnings.py",
+            "src/pytest/__init__.py"
+          ]
+        },
+        {
+          "path": "src/_pytest/fixtures.py",
+          "symbols": [
+            {
+              "name": "PseudoFixtureDef",
+              "line": 98
+            },
+            {
+              "name": "pytest_sessionstart",
+              "line": 104
+            },
+            {
+              "name": "scopeproperty",
+              "line": 130
+            },
+            {
+              "name": "scopeproperty.decoratescope",
+              "line": 131
+            },
+            {
+              "name": "scopeproperty.decoratescope.provide",
+              "line": 134
+            },
+            {
+              "name": "get_scope_package",
+              "line": 146
+            }
+          ],
+          "imports": [
+            "src/_pytest/__init__.py",
+            "src/_pytest/_code/__init__.py",
+            "src/_pytest/_code/code.py",
+            "src/_pytest/_io/__init__.py",
+            "src/_pytest/compat.py",
+            "src/_pytest/config/__init__.py"
+          ]
+        }
+      ],
+      "test_entrypoint": "pytest",
+      "capability": "static Python AST and local imports; runtime, external and dynamic imports unresolved",
+      "truncated": true
+    }
+  },
+  {
+    "kind": "repository_tool_started",
+    "data": {
+      "ordinal": 1,
+      "tool": "repository_tests",
+      "target": null
+    }
+  },
+  {
+    "kind": "repository_tool_finished",
+    "data": {
+      "ordinal": 1,
+      "tool": "repository_tests",
+      "duration_ms": 6883
+    }
+  },
+  {
+    "kind": "repository_tests",
+    "data": {
+      "exit_code": 0,
+      "passed": true,
+      "counts": {
+        "tests": 104,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "failures": [],
+      "duration_ms": 6883
+    }
+  },
+  {
+    "kind": "repository_tool_started",
+    "data": {
+      "ordinal": 2,
+      "tool": "independent_acceptance",
+      "target": null
+    }
+  },
+  {
+    "kind": "repository_tool_finished",
+    "data": {
+      "ordinal": 2,
+      "tool": "independent_acceptance",
+      "duration_ms": 860
+    }
+  },
+  {
+    "kind": "independent_acceptance",
+    "data": {
+      "exit_code": 0,
+      "passed": true,
+      "counts": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "duration_ms": 860
+    }
+  },
+  {
+    "kind": "route_decision",
+    "data": {
+      "strategy": "adaptive",
+      "reason": "explicit",
+      "features": {
+        "task": "compatibility-dev",
+        "spec_bytes": 3334,
+        "source_context": false,
+        "dependency_signals": 0,
+        "uncertainty_signals": 0,
+        "approval": false,
+        "forced_parallel": false,
+        "repair_demo": false,
+        "wall_seconds": 171,
+        "model_calls_left": 7,
+        "repository": true,
+        "module_count": 40
+      }
+    }
+  },
+  {
+    "kind": "workflow_backend",
+    "data": {
+      "backend": "native"
+    }
+  },
+  {
+    "kind": "repository_tool_started",
+    "data": {
+      "ordinal": 3,
+      "tool": "search",
+      "target": null
+    }
+  },
+  {
+    "kind": "repository_tool_finished",
+    "data": {
+      "ordinal": 3,
+      "tool": "search",
+      "duration_ms": 111
+    }
+  },
+  {
+    "kind": "context_packed",
+    "data": {
+      "limit": 6500,
+      "estimated_tokens": 2068,
+      "method": "model_tokenizer",
+      "items": [
+        {
+          "key": "issue",
+          "source": "operator_issue",
+          "disposition": "pinned"
+        },
+        {
+          "key": "write_roots",
+          "source": null,
+          "disposition": "pinned"
+        },
+        {
+          "key": "match_0",
+          "source": {
+            "commit": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+            "path": "testing/python/fixtures.py",
+            "lines": "2926-2939",
+            "digest": "0c67887d7e68f0d256411b1ca48d7c3679cfc78edc6b0534ae3ebc34a2ca0a3f"
+          },
+          "disposition": "included"
+        },
+        {
+          "key": "match_1",
+          "source": {
+            "commit": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+            "path": "src/_pytest/nodes.py",
+            "lines": "261-283",
+            "digest": "384abce9e2791e74649e03f381a5cb3f14001a44c2d2c73f15408d61b2f184bb"
+          },
+          "disposition": "included"
+        },
+        {
+          "key": "match_2",
+          "source": {
+            "commit": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+            "path": "doc/en/skipping.rst",
+            "lines": "361-384",
+            "digest": "81d38c8242e38a1af1be836b61aa1fac9d483db6e895e76a11978c04d9aa53f2"
+          },
+          "disposition": "included"
+        },
+        {
+          "key": "repository",
+          "source": {
+            "commit": "7f7a36478abe7dd1fa993b115d22606aa0e35e88"
+          },
+          "disposition": "included"
+        }
+      ],
+      "stage": "repository_plan",
+      "agent_id": "design",
+      "selection": "priority",
+      "retrieval": "structural"
+    }
+  },
+  {
+    "kind": "model_call_started",
+    "data": {
+      "model": "qwen-local",
+      "ordinal": 1,
+      "global_reservation_id": 1
+    }
+  },
+  {
+    "kind": "model_call",
+    "data": {
+      "model": "qwen-local",
+      "ordinal": 1,
+      "global_reservation_id": 1,
+      "response_model": "qwen-local",
+      "input_tokens": 2817,
+      "output_tokens": 2048,
+      "cached_input_tokens": 3,
+      "provider_total_tokens": 4865,
+      "duration_ms": 13957
+    }
+  },
+  {
+    "kind": "model_response_invalid",
+    "data": {
+      "error_class": "JSONDecodeError",
+      "ordinal": 1
+    }
+  },
+  {
+    "kind": "model_call_started",
+    "data": {
+      "model": "qwen-local",
+      "ordinal": 2,
+      "global_reservation_id": 2
+    }
+  },
+  {
+    "kind": "model_call",
+    "data": {
+      "model": "qwen-local",
+      "ordinal": 2,
+      "global_reservation_id": 2,
+      "response_model": "qwen-local",
+      "input_tokens": 4929,
+      "output_tokens": 2048,
+      "cached_input_tokens": 2817,
+      "provider_total_tokens": 6977,
+      "duration_ms": 14260
+    }
+  },
+  {
+    "kind": "model_response_invalid",
+    "data": {
+      "error_class": "JSONDecodeError",
+      "ordinal": 2
+    }
+  },
+  {
+    "kind": "repository_stopped",
+    "data": {
+      "error": "LLMError"
+    }
+  },
+  {
+    "kind": "route_terminal",
+    "data": {
+      "reason": "model_failure",
+      "strategy": "adaptive"
+    }
+  }
+]

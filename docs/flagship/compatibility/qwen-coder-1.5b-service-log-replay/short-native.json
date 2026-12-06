@@ -1,0 +1,96 @@
+{
+  "case": "short-native",
+  "http": 200,
+  "input_preflight": 6753,
+  "requested_output": 512,
+  "port": 19601,
+  "elapsed_s": 4.264,
+  "request": {
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 512,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "select_source",
+          "description": "Choose one relevant repository-relative source file and the symbol or topic to read next, using only the public issue and source evidence.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "next_read": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "next_read"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "function",
+      "function": {
+        "name": "select_source"
+      }
+    },
+    "message_content_sha256": "20319ac177002b78250cd314e489d881c346c48b6cd755baf10f5f21dbc615bf"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "length",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "```json\n{\n  \"name\": \"select_source\",\n  \"arguments\": {\n    \"file\": \"src/_pytest/nodes.py\",\n    \"next_read\": \"src/_pytest/nodes.py\"\n  }\n}\n```\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+        }
+      }
+    ],
+    "created": 1796560750,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 512,
+      "prompt_tokens": 6753,
+      "total_tokens": 7265,
+      "prompt_tokens_details": {
+        "cached_tokens": 27
+      }
+    },
+    "id": "chatcmpl-z7GK1w7BLsLJQRVD5DnHdjT2Hx6Qhshk",
+    "timings": {
+      "cache_n": 27,
+      "prompt_n": 6726,
+      "prompt_ms": 706.939,
+      "prompt_per_token_ms": 0.10510541183467143,
+      "prompt_per_second": 9514.257948705617,
+      "predicted_n": 512,
+      "predicted_ms": 3400.9,
+      "predicted_per_token_ms": 6.655381604696673,
+      "predicted_per_second": 150.25434443823693
+    }
+  },
+  "finish_reason": "length",
+  "usage": {
+    "completion_tokens": 512,
+    "prompt_tokens": 6753,
+    "total_tokens": 7265,
+    "prompt_tokens_details": {
+      "cached_tokens": 27
+    }
+  },
+  "strict": {
+    "parsed": false,
+    "failure": "empty_or_missing"
+  },
+  "usage_sum_ok": true
+}

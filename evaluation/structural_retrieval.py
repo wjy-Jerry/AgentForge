@@ -17,7 +17,7 @@ from time import perf_counter_ns
 from harness.knowledge import CodeKnowledge
 from harness.retrieval_eval import QUERIES, _rank_files, scores
 
-BASELINE = "82fa1d404573336ceee1e0b644df5aa146649a6b"
+BASELINE = "a046fdb941462132f700cfd01d9a1e30845704d6"
 JUDGMENTS = QUERIES + (
     ("dependency", "work_once", ("harness/worker.py", "harness/runtime.py")),
     ("dependency", "adaptive_pipeline", ("harness/adaptive.py", "harness/planning.py")),

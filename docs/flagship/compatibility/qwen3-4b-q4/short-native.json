@@ -1,0 +1,107 @@
+{
+  "case": "short-native",
+  "http": 200,
+  "input_preflight": 6751,
+  "requested_output": 512,
+  "port": 19601,
+  "elapsed_s": 5.192,
+  "request": {
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 512,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "select_source",
+          "description": "Choose one relevant repository-relative source file and the symbol or topic to read next, using only the public issue and source evidence.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "next_read": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "next_read"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "function",
+      "function": {
+        "name": "select_source"
+      }
+    },
+    "message_content_sha256": "20319ac177002b78250cd314e489d881c346c48b6cd755baf10f5f21dbc615bf"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "select_source",
+                "arguments": "{\"file\": \"src/_pytest/nodes.py\", \"next_read\": \"add_marker\"}"
+              },
+              "id": "l4Dky2624XAVBi9XOz9G51PZxXRjf3Jj"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1796560937,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 33,
+      "prompt_tokens": 6751,
+      "total_tokens": 6784,
+      "prompt_tokens_details": {
+        "cached_tokens": 27
+      }
+    },
+    "id": "chatcmpl-ryBLfOi9qDV8N2oSiXm3dQ3qsLFM4No9",
+    "timings": {
+      "cache_n": 27,
+      "prompt_n": 6724,
+      "prompt_ms": 3949.143,
+      "prompt_per_token_ms": 0.587320493753718,
+      "prompt_per_second": 1702.647890947479,
+      "predicted_n": 33,
+      "predicted_ms": 777.096,
+      "predicted_per_token_ms": 24.28425,
+      "predicted_per_second": 41.178953436898404
+    }
+  },
+  "finish_reason": "tool_calls",
+  "usage": {
+    "completion_tokens": 33,
+    "prompt_tokens": 6751,
+    "total_tokens": 6784,
+    "prompt_tokens_details": {
+      "cached_tokens": 27
+    }
+  },
+  "strict": {
+    "parsed": true,
+    "schema_keys_matched": true,
+    "basic_shape": true
+  },
+  "usage_sum_ok": true
+}

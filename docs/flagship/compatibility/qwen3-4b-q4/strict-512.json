@@ -1,0 +1,69 @@
+{
+  "case": "strict-512",
+  "http": 200,
+  "input_preflight": 7219,
+  "requested_output": 512,
+  "port": 19601,
+  "elapsed_s": 8.665,
+  "request": {
+    "response_format": {
+      "type": "json_object"
+    },
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 512,
+    "message_content_sha256": "dec0bf706c128568466bc2faf4454c0daa01e92b90ca276a68ed248f28ac7a67"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"acceptance\": [\n    \"Dynamic xfail markers added via `request.node.add_marker()` should be respected in pytest 6.x, treating the test as xfailed instead of failing outright.\",\n    \"The test case that dynamically adds an xfail marker using `pytest.mark.xfail` should be marked as xfailed and not fail with an AssertionError.\",\n    \"The behavior should be consistent with pytest 5.x, where dynamically added xfail markers were properly handled as xfail tests.\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"search\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 261,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"src/_pytest/mark.py\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"src/_pytest\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"add_xfail_marker_handling\",\n      \"goal\": \"Ensure that dynamically added xfail markers are correctly handled in pytest 6.x by modifying the node marker logic to respect xfail markers during test execution.\",\n      \"paths\": [\n        \"src/_pytest/nodes.py\"\n      ],\n      \"after\": [\n        \"src/_pytest/nodes.py\"\n      ]\n    },\n    {\n      \"id\": \"verify_xfail_marker_in_execution\",\n      \"goal\": \"Verify that when a test dynamically adds an xfail marker via `request.node.add_marker()`, the test is correctly marked as xfailed and does not fail with an AssertionError.\",\n      \"paths\": [\n        \"src/_pytest/nodes.py\"\n      ],\n      \"after\": [\n        \"src/_pytest/nodes.py\"\n      ]\n    }\n  ]\n}"
+        }
+      }
+    ],
+    "created": 1796560906,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 389,
+      "prompt_tokens": 7219,
+      "total_tokens": 7608,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "id": "chatcmpl-lZn2I1t1mlrNJfQvVvNWS5LJJ9lQv2jG",
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 7219,
+      "prompt_ms": 1980.134,
+      "prompt_per_token_ms": 0.2742947776700374,
+      "prompt_per_second": 3645.712865896954,
+      "predicted_n": 389,
+      "predicted_ms": 6567.984,
+      "predicted_per_token_ms": 16.92779381443299,
+      "predicted_per_second": 59.07444354310241
+    }
+  },
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 389,
+    "prompt_tokens": 7219,
+    "total_tokens": 7608,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "strict": {
+    "parsed": true,
+    "schema_keys_matched": true,
+    "basic_shape": true
+  },
+  "usage_sum_ok": true
+}

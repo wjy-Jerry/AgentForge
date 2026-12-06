@@ -1,0 +1,108 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "707c1d8ee34a2fbaeb6168ccbaa9ce504e0534fa78d2a696b00859f44b8c65ca"
+    },
+    "input_preflight_tokens": 2817,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": [\n    \"Pytest 6.0.1rc0 should allow dynamically added xfail markers to be respected, treating failing tests as xfail instead of failing outright.\",\n    \"The behavior of `request.node.add_marker(mark)` with `pytest.mark.xfail` must match the behavior in pytest 5.x, where dynamically added xfail markers are treated as xfail and do not cause a test to fail.\",\n    \"The implementation in `src/_pytest/nodes.py` must correctly handle dynamically added markers, ensuring that a test marked with `xfail` via `request.node.add_marker` is recognized as xfail and reported as such in the test output.\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"search\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 261,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 261,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"search\",\n      \"argument\": \"doc/en/skipping.rst\",\n      \"start_line\": 361,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"doc/en/skipping.rst\",\n      \"start_line\": 361,\n      \"offset\": 0\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"fix_xfail_marker_behavior\",\n      \"goal\": \"Modify the `add_marker` method in `src/_pytest/nodes.py` to ensure that dynamically added `xfail` markers are properly recognized and treated as xfail, matching the behavior in pytest 5.x.\",\n      \"after\": [\n        \"The test case with dynamically added xfail marker should now be reported as xfail, not fail.\"\n      ],\n      \"paths\": [\n        \"src/_pytest/nodes.py\"\n      ]\n    },\n    {\n      \"id\": \"verify_documentation\",\n      \"goal\": \"Ensure the documentation in `doc/en/skipping.rst` accurately reflects that dynamically added xfail markers are treated as xfail in pytest 6.x.\",\n      \"after\": [\n        \"The documentation should explicitly state that dynamically added xfail markers are respected and treated as xfail.\"\n      ],\n      \"paths\": [\n        \"doc/en/skipping.rst\"\n      ]\n    }\n  ]\n}"
+          }
+        }
+      ],
+      "created": 1796561029,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 525,
+        "prompt_tokens": 2817,
+        "total_tokens": 3342,
+        "prompt_tokens_details": {
+          "cached_tokens": 3
+        }
+      },
+      "id": "chatcmpl-VexQXndedKWSOndOyipyM6v8jMw7ZWJ2",
+      "timings": {
+        "cache_n": 3,
+        "prompt_n": 2814,
+        "prompt_ms": 1457.043,
+        "prompt_per_token_ms": 0.5177835820895522,
+        "prompt_per_second": 1931.3088220457462,
+        "predicted_n": 525,
+        "predicted_ms": 11096.367,
+        "predicted_per_token_ms": 21.176272900763358,
+        "predicted_per_second": 47.22266305719701
+      }
+    },
+    "elapsed_s": 14.369,
+    "charged_tokens": 3342
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "8fe2b1e4dfae9adf508259554a1c24dd8f115687b4aeede1e7f59732421b56b4"
+    },
+    "input_preflight_tokens": 3427,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": [\n    \"Pytest 6.0.1rc0 should allow dynamically added xfail markers to be respected, treating failing tests as xfail instead of failing outright.\",\n    \"The behavior of `request.node.add_marker(mark)` with `pytest.mark.xfail` must match the behavior in pytest 5.x, where dynamically added xfail markers are treated as xfail and do not cause a test to fail.\",\n    \"The implementation in `src/_pytest/nodes.py` must correctly handle dynamically added markers, ensuring that a test marked with `xfail` via `request.node.add_marker` is recognized as xfail and reported as such in the test output.\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"search\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 261,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"src/_pytest/nodes.py\",\n      \"start_line\": 261,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"search\",\n      \"argument\": \"doc/en/skipping.rst\",\n      \"start_line\": 361,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"doc/en/skipping.rst\",\n      \"start_line\": 361,\n      \"offset\": 0\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"fix_xfail_marker_behavior\",\n      \"goal\": \"Modify the `add_marker` method in `src/_pytest/nodes.py` to ensure that dynamically added `xfail` markers are properly recognized and treated as xfail, matching the behavior in pytest 5.x.\",\n      \"after\": [\n        \"The test case with dynamically added xfail marker should now be reported as xfail, not fail.\"\n      ],\n      \"paths\": [\n        \"src/_pytest/nodes.py\"\n      ]\n    },\n    {\n      \"id\": \"verify_documentation\",\n      \"goal\": \"Ensure the documentation in `doc/en/skipping.rst` accurately reflects that dynamically added xfail markers are treated as xfail in pytest 6.x.\",\n      \"after\": [\n        \"The documentation should explicitly state that dynamically added xfail markers are respected and treated as xfail.\"\n      ],\n      \"paths\": [\n        \"doc/en/skipping.rst\"\n      ]\n    }\n  ]\n}"
+          }
+        }
+      ],
+      "created": 1796561041,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 525,
+        "prompt_tokens": 3427,
+        "total_tokens": 3952,
+        "prompt_tokens_details": {
+          "cached_tokens": 3341
+        }
+      },
+      "id": "chatcmpl-m4F9qlY2FpYj0Y5NBb4TKsvS3AsW4Exz",
+      "timings": {
+        "cache_n": 3341,
+        "prompt_n": 86,
+        "prompt_ms": 70.115,
+        "prompt_per_token_ms": 0.8152906976744185,
+        "prompt_per_second": 1226.5563716751053,
+        "predicted_n": 525,
+        "predicted_ms": 11386.134,
+        "predicted_per_token_ms": 21.729263358778628,
+        "predicted_per_second": 46.02088821368166
+      }
+    },
+    "elapsed_s": 12.543,
+    "charged_tokens": 3952
+  }
+]

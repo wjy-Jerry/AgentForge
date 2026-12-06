@@ -1,0 +1,618 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "search"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 1626,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"op\": \"search\",\n  \"arg\": \"pytest 6 xfail marker\",\n  \"line\": 1,\n  \"old\": \"\",\n  \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"\n}"
+          }
+        }
+      ],
+      "created": 1796560089,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 60,
+        "prompt_tokens": 1626,
+        "total_tokens": 1686,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "id": "chatcmpl-oPfk57uf5OS4X4a76ROymy5dvNkfRtwl",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1626,
+        "prompt_ms": 448.034,
+        "prompt_per_token_ms": 0.2755436654366544,
+        "prompt_per_second": 3629.1888562028776,
+        "predicted_n": 60,
+        "predicted_ms": 361.397,
+        "predicted_per_token_ms": 6.125372881355932,
+        "predicted_per_second": 163.25536736608217
+      }
+    },
+    "elapsed_s": 0.952,
+    "charged_tokens": 1686
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 2535,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"pytest 6 xfail marker\", \"line\": 1, \"old\": \"\", \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"}"
+          }
+        }
+      ],
+      "created": 1796560090,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 2535,
+        "total_tokens": 2584,
+        "prompt_tokens_details": {
+          "cached_tokens": 1626
+        }
+      },
+      "id": "chatcmpl-WQFnO0GTNNSXZbBBx7DVMsHjXNeO0PzO",
+      "timings": {
+        "cache_n": 1626,
+        "prompt_n": 909,
+        "prompt_ms": 93.694,
+        "prompt_per_token_ms": 0.10307370737073708,
+        "prompt_per_second": 9701.795205669521,
+        "predicted_n": 49,
+        "predicted_ms": 284.433,
+        "predicted_per_token_ms": 5.9256874999999996,
+        "predicted_per_second": 168.75678982396556
+      }
+    },
+    "elapsed_s": 0.499,
+    "charged_tokens": 2584
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 2559,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"pytest 6 xfail marker\", \"line\": 1, \"old\": \"\", \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"}"
+          }
+        }
+      ],
+      "created": 1796560090,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 2559,
+        "total_tokens": 2608,
+        "prompt_tokens_details": {
+          "cached_tokens": 2533
+        }
+      },
+      "id": "chatcmpl-kEP214jJ7KnUwohxuRd6hNnIarrk3tDa",
+      "timings": {
+        "cache_n": 2533,
+        "prompt_n": 26,
+        "prompt_ms": 13.298,
+        "prompt_per_token_ms": 0.5114615384615384,
+        "prompt_per_second": 1955.1812302601895,
+        "predicted_n": 49,
+        "predicted_ms": 292.378,
+        "predicted_per_token_ms": 6.091208333333333,
+        "predicted_per_second": 164.171038860653
+      }
+    },
+    "elapsed_s": 0.435,
+    "charged_tokens": 2608
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 2583,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"pytest 6 xfail marker\", \"line\": 1, \"old\": \"\", \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"}"
+          }
+        }
+      ],
+      "created": 1796560091,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 2583,
+        "total_tokens": 2632,
+        "prompt_tokens_details": {
+          "cached_tokens": 2557
+        }
+      },
+      "id": "chatcmpl-BkqpJXd551hNyjmGlJaKFQj5MaVJgeYd",
+      "timings": {
+        "cache_n": 2557,
+        "prompt_n": 26,
+        "prompt_ms": 11.93,
+        "prompt_per_token_ms": 0.45884615384615385,
+        "prompt_per_second": 2179.3797150041914,
+        "predicted_n": 49,
+        "predicted_ms": 297.77,
+        "predicted_per_token_ms": 6.203541666666666,
+        "predicted_per_second": 161.1982402525439
+      }
+    },
+    "elapsed_s": 0.431,
+    "charged_tokens": 2632
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 2607,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"pytest 6 xfail marker\", \"line\": 1, \"old\": \"\", \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"}"
+          }
+        }
+      ],
+      "created": 1796560091,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 2607,
+        "total_tokens": 2656,
+        "prompt_tokens_details": {
+          "cached_tokens": 2581
+        }
+      },
+      "id": "chatcmpl-isqH3bilnerBiIDaH2chH1OJrRlxDWIf",
+      "timings": {
+        "cache_n": 2581,
+        "prompt_n": 26,
+        "prompt_ms": 11.707,
+        "prompt_per_token_ms": 0.4502692307692308,
+        "prompt_per_second": 2220.8934825318183,
+        "predicted_n": 49,
+        "predicted_ms": 296.85,
+        "predicted_per_token_ms": 6.184375,
+        "predicted_per_second": 161.69782718544718
+      }
+    },
+    "elapsed_s": 0.427,
+    "charged_tokens": 2656
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 2631,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"pytest 6 xfail marker\", \"line\": 1, \"old\": \"\", \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"}"
+          }
+        }
+      ],
+      "created": 1796560091,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 2631,
+        "total_tokens": 2680,
+        "prompt_tokens_details": {
+          "cached_tokens": 2605
+        }
+      },
+      "id": "chatcmpl-Lkz0VeSi4SUEm8eAOCZI3JoiLbvhD3xu",
+      "timings": {
+        "cache_n": 2605,
+        "prompt_n": 26,
+        "prompt_ms": 12.028,
+        "prompt_per_token_ms": 0.46261538461538465,
+        "prompt_per_second": 2161.622879946791,
+        "predicted_n": 49,
+        "predicted_ms": 302.776,
+        "predicted_per_token_ms": 6.307833333333334,
+        "predicted_per_second": 158.53304092794673
+      }
+    },
+    "elapsed_s": 0.438,
+    "charged_tokens": 2680
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "156d486bb1006e247fb5c26942be57ee369d4c14acf7eb6f9048f533acaed00d"
+    },
+    "input_preflight_tokens": 2655,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"pytest 6 xfail marker\", \"line\": 1, \"old\": \"\", \"new\": \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"}"
+          }
+        }
+      ],
+      "created": 1796560092,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 2655,
+        "total_tokens": 2704,
+        "prompt_tokens_details": {
+          "cached_tokens": 2629
+        }
+      },
+      "id": "chatcmpl-5TU4WMHxkdeUZXu9VkzmooSeQChVnDUt",
+      "timings": {
+        "cache_n": 2629,
+        "prompt_n": 26,
+        "prompt_ms": 12.073,
+        "prompt_per_token_ms": 0.46434615384615385,
+        "prompt_per_second": 2153.565808001325,
+        "predicted_n": 49,
+        "predicted_ms": 299.051,
+        "predicted_per_token_ms": 6.230229166666667,
+        "predicted_per_second": 160.50773948256318
+      }
+    },
+    "elapsed_s": 0.428,
+    "charged_tokens": 2704
+  }
+]

@@ -1,0 +1,8 @@
+INFO:     127.0.0.1:59170 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59185 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59218 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59224 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59231 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59235 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59271 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59277 - "POST /v1/chat/completions HTTP/1.1" 200 OK

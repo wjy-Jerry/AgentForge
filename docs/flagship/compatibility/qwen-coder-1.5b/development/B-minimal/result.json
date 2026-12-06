@@ -1,0 +1,10 @@
+{
+  "patch_emitted": false,
+  "tool_calls": 6,
+  "public_test_passed": null,
+  "model_calls": 7,
+  "input_tokens": 11721,
+  "output_tokens": 2254,
+  "missing_usage": 0,
+  "seconds": 42.17
+}

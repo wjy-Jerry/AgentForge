@@ -1,0 +1,45 @@
+c412d442da476602b498746564e39d4b6681493d
+usage: swe_lite_score.py [-h] --arrow ARROW --manifest MANIFEST
+                         --ids IDS [IDS ...] --output OUTPUT (--gold |
+                         --empty-control | --predictions PREDICTIONS)
+
+Score pinned, blinded SWE-bench Lite predictions with the independent grader.
+
+options:
+  -h, --help            show this help message and exit
+  --arrow ARROW
+  --manifest MANIFEST
+  --ids IDS [IDS ...]
+  --output OUTPUT
+  --gold
+  --empty-control
+  --predictions PREDICTIONS
+{
+  "status": "succeeded",
+  "result": 18,
+  "simulated_model_calls": 2,
+  "tool_calls": 1,
+  "provider_requests": 0,
+  "events": [
+    "run_started",
+    "checkpoint_saved",
+    "budget_reserved",
+    "checkpoint_saved",
+    "model_requested",
+    "checkpoint_saved",
+    "model_completed",
+    "checkpoint_saved",
+    "tool_started",
+    "checkpoint_saved",
+    "tool_completed",
+    "checkpoint_saved",
+    "budget_reserved",
+    "checkpoint_saved",
+    "model_requested",
+    "checkpoint_saved",
+    "model_completed",
+    "checkpoint_saved",
+    "run_completed",
+    "checkpoint_saved"
+  ]
+}

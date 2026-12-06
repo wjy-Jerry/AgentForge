@@ -1,0 +1,89 @@
+{
+  "case": "short-schema",
+  "http": 200,
+  "input_preflight": 6580,
+  "requested_output": 512,
+  "port": 19601,
+  "elapsed_s": 1.115,
+  "request": {
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 512,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "select_source",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "next_read": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file",
+            "next_read"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "message_content_sha256": "20319ac177002b78250cd314e489d881c346c48b6cd755baf10f5f21dbc615bf"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"file\": \"src/_pytest/nodes.py\",\n  \"next_read\": \"src/_pytest/nodes.py\"\n}"
+        }
+      }
+    ],
+    "created": 1796559604,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 34,
+      "prompt_tokens": 6580,
+      "total_tokens": 6614,
+      "prompt_tokens_details": {
+        "cached_tokens": 28
+      }
+    },
+    "id": "chatcmpl-33gPvARYRVUXogpddnNOMpXe3VKv949J",
+    "timings": {
+      "cache_n": 28,
+      "prompt_n": 6552,
+      "prompt_ms": 696.551,
+      "prompt_per_token_ms": 0.1063112026862027,
+      "prompt_per_second": 9406.346412538349,
+      "predicted_n": 34,
+      "predicted_ms": 294.01,
+      "predicted_per_token_ms": 8.909393939393938,
+      "predicted_per_second": 112.24108023536614
+    }
+  },
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 34,
+    "prompt_tokens": 6580,
+    "total_tokens": 6614,
+    "prompt_tokens_details": {
+      "cached_tokens": 28
+    }
+  },
+  "strict": {
+    "parsed": true,
+    "schema_keys_matched": true,
+    "basic_shape": true
+  },
+  "usage_sum_ok": true
+}

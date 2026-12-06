@@ -1,90 +1,90 @@
 # AgentForge
 
-AgentForge is a repository-level coding harness with explicit model and tool budgets, isolated verification, and human approval. It grew out of a City University of Hong Kong (Dongguan) hackathon project that generated FastAPI applications from Markdown specifications. Both the application-generation workflow and the pinned-repository workflow remain available.
+AgentForge is a Python coding agent and execution harness for producing reviewable repository patches from issue descriptions and pinned Git revisions. It records what the model read and attempted, checks changes against explicit write boundaries, and tests candidates in a separate execution environment.
 
-The release candidate preserves the original linear implementation, a fixed LangGraph pipeline, and adaptive execution. Repository runs use a focused Python/AST map, bounded file excerpts, exact versioned edits, and independent acceptance. Optional cross-task memory starts disabled. Use the bundled phase reports for measured results and known limits.
-
-The local advanced queue also documents the optional RetrievalForge binding, offline comparison and blinded SWE-bench controls. [Advanced experiment guide](docs/advanced-queue.md)
-
-The V2 experiment branch adds a repository scheduler selectable per profile and a standalone SDK. Try the arithmetic fixture without installing LangGraph or any application dependencies. [Native runtime and SDK guide](docs/native-runtime.md)
-
-```sh
-python -S -m harness.sdk_cli --state /tmp/agentforge-sdk-demo 7 13 -2
-```
-
-## Quick start
-
-The effectiveness candidate adds a blinded, budgeted evaluation runner and opt-in operational controls. [Release candidate guide](docs/effectiveness-delivery.md) · [简体中文](README.zh-CN.md)
-
-See the [industry extension developer guide](docs/industry-extension.md) for the optional SDK tool protocol, Skills and MCP integration.
-
-Use Python 3.12 or 3.13, Node.js with npm, and Git. A Docker daemon is required for real repository execution. The offline application fixture works without a model API key.
-
-```sh
-python -m venv .venv
-# Activate .venv for your shell, then run
-python -m pip install -r requirements.txt
-npm --prefix web ci
-npm --prefix web run build
-python -m uvicorn harness.api:app --host 127.0.0.1 --port 8010
-```
-
-In a second terminal with the same environment, start the worker.
-
-```sh
-python -m harness.worker
-```
-
-Open `http://127.0.0.1:8010/`. The offline records demo can inject a reproducible defect. Select the adaptive engine and require repair approval to see the run pause with validation evidence. Approve it in the console to resume and enable artifact download. UI controls are currently in Chinese.
-
-For repository tasks, build the pinned local runner and check the environment.
-
-```sh
-docker build -f infra/runner.Dockerfile -t agent-harness-runner:local .
-python -m harness.doctor --require-docker
-```
-
-Configure `OPENAI_API_KEY`, `OPENAI_BASE_URL` when using a compatible gateway, and `DESIGN_MODEL`, `CODE_MODEL`, and `TEST_MODEL` in a local ignored `.env` or environment. Set `HARNESS_REPOSITORY_PROFILES` to an operator-controlled JSON file describing an allowlisted local repository, exact commit, editable roots, and separate independent tests. Set `HARNESS_REPOSITORY_API_TOKEN` on the local API process and supply it through the console. Both processes use the same `HARNESS_ROOT`. See the [profile and verification guide](docs/phase5-repository-agent.md).
+**Status.** Engineering release candidate under MIT. The model comparison covers one frozen development task. Two generated patches reached the official SWE-bench 4.1.0 scorer and neither resolved the task.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI[React or CLI] --> API[FastAPI and SQLite run queue]
-    API --> Worker[Controller and worker]
-    Worker --> Context[Git snapshot and scoped Python map]
-    Context --> Graph[Shared native or LangGraph workflow]
-    Graph --> Meter[Metered model gateway]
-    Graph --> Candidate[Restricted versioned edits]
-    Candidate --> Docker[Offline Docker and test runner]
-    Docker --> Graph
-    Graph --> Gate[Independent acceptance and approval]
-    Gate --> Output[Diff or application ZIP]
-    Graph -.->|optional| Memory[Scoped experience store]
-    API --> Trace[Run events and evaluation exports]
+    Entry["CLI · Repository SDK · API"] --> Run["Repository workflow"]
+    Run --> Source["Pinned Git snapshot"]
+    Run --> Context["AST · FTS5 · RetrievalForge"]
+    Context --> Source
+    Run --> Model["Metered model gateway"]
+    Run --> Patch["Exact anchored edits"]
+    Patch --> Docker["Isolated Docker verifier"]
+    Run --> Store["SQLite checkpoints and events"]
+    Run --> Approve["Approval and artifact delivery"]
+    Docker --> Approve
+    Prediction["Candidate diff"] --> Score["Independent SWE-bench scorer"]
+    Score --> Receipt["Official resolved receipt"]
 ```
 
-The controller reads committed Git objects and builds a separate candidate workspace. Model responses go through structured schemas and allowlisted tools. Candidate tests execute in an offline Docker container. Independent scoring and human approval sit before final delivery. The primary repository runtime uses the existing metered provider adapter, Git provenance, and a scoped memory store. It does not install an external agent into the production worker.
+## Repository execution
 
-## Measurement and release evidence
+```mermaid
+flowchart TD
+    A["Pin source and load issue"] --> B["Retrieve context and plan"]
+    B --> C["Validate plan and apply edits in candidate"]
+    C --> D["Run public tests"]
+    D --> E{"Independent verification"}
+    E -->|"Passed"| F["Approval or delivery"]
+    E -->|"Failed, budget available"| G["Attach bounded diagnostics"]
+    G --> B
+    E -->|"Failed, budget exhausted"| H["Persist failed result and artifacts"]
+```
 
-- [Portfolio entry point, demo, and verified resume claims](docs/portfolio.md)
-- [Advanced repair engine and offline evidence](docs/advanced-repair.md)
-- [Performance and reliability study](docs/v11-performance.md)
-- [Final release report and reproducibility](docs/phase8-release.md)
-- [Verified project facts](docs/verified-project-facts.md)
-- [Open-source integration, probes, and licenses](docs/phase8-components.md)
-- [Final candidate setup, AgentOps, and release notes](docs/final-validation.md)
-- [Paired evaluation and ablations](docs/phase6-evaluation.md)
-- [Memory experiments and replay controls](docs/phase7-memory.md)
-- [Earlier generation, repair, and execution audit](docs/phase3-audit.md)
+## Quick start
 
-The performance study shares one provider ledger across native, external, follow-up, and official-task inference. The mini-swe-agent comparator runs the pinned upstream loop through the project's typed tools and independent grader. The study reports those custom tasks separately from the official SWE-bench Lite trial and the offline regressions. `v1.0.0-rc1` remains the recommended stable release.
+Clone the repository and use Python 3.12.
 
-Memory remains off by default. An operator-configured profile can opt into `--memory-policy on` or `--memory-policy auto` in `harness.repository_cli`. Auto considers verified procedures on the first plan, fits them after repository evidence, and uses current verification feedback during repair. The API accepts the corresponding `memory_policy` field.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+agentforge-sdk --state ./demo-state 7 13 -2
+```
 
-## Scope
+The arithmetic fixture should return 18 with one tool call and zero provider requests. The captured [terminal transcript](docs/flagship/terminal-demo.json) uses the actual SDK and fixture transport.
 
-The repository importer targets bounded text repositories with Python tests and dependencies already present in the runner image. Symbol indexing uses Python AST and static imports. Dynamic imports, arbitrary dependency installation, hostile multi-tenancy, and arbitrary shell actions are outside the supported scope. Container isolation and human approval remain required for final delivery.
+For repository execution and automated tests:
 
-The preceding Chinese development README remains available through `git show phase7-rc1:README.md`.
+```bash
+python -m pip install -r requirements.txt -r requirements-mcp.txt -r requirements-telemetry.txt
+python -m pip check
+python -m harness.repository_cli --help
+docker build -f infra/runner.Dockerfile -t agent-harness-runner:local .
+python -m harness.doctor --require-docker
+python -m pytest -q
+```
+
+Use `harness/repository_sdk.py` for repository embedding and `harness/sdk.py` for custom tools and checkpointed model loops. Start with version-bound source paths and explicit tool capabilities. [Comparative engineering notes](docs/flagship/Comparative-Research.md)
+
+## Independent benchmark scoring
+
+The Lite manifest freezes eight development and sixteen holdout instances at a specific data revision. The [checked-in manifest](docs/flagship/SWE-Lite-Blinded-Manifest.json) lists the task IDs and input hashes. Generate the exact manifest with issue text from the pinned Arrow file. Generation consumes that manifest and the corresponding Git snapshot. Keep the Arrow data, official patches, tests, and raw scorer artifacts in an operator-owned scoring directory.
+
+```bash
+python -m pip install 'swebench==4.1.0'
+python -m evaluation.swe_lite_manifest select --arrow /private/swe-bench_lite-test.arrow \
+  --revision b0dde1093fe417d83b7184254edf8199c1f0dff5 --output /public/SWE-Lite-Blinded-Manifest.json
+python -m evaluation.swe_lite_score --arrow /private/swe-bench_lite-test.arrow \
+  --manifest /public/SWE-Lite-Blinded-Manifest.json --ids pytest-dev__pytest-7490 \
+  --gold --output /private/gold-7490
+```
+
+For candidate scoring, supply `--predictions ARM.jsonl` and a new scoring output directory. The adapter verifies the Arrow SHA-256, recalculates the original public selection, pins the official harness package, and preserves the official resolution rule. Historical infrastructure controls and model diagnostics are documented in the [evaluation record](docs/flagship/Release-Audit.md).
+
+The recovery adds `--empty-control` for the official empty-patch classification. The reference control resolved 1/1 and the empty control resolved 0/1 on the same development instance. Use the Git clone for the full repository test suite because several tests read pinned commit objects. [Current recovery report](docs/flagship/Benchmark-Recovery.md)
+
+The compatibility report records a four-cap replay, the actual input and output usage, same-task A/B/C comparisons and the compact planning diagnostic. [Model compatibility and benchmark evidence](docs/flagship/Model-Compatibility.md)
+
+## Scope and contributors
+
+The original hackathon team developed the application generator and initial agent orchestration. Later AgentForge work added repository-focused execution, context management, verification, and evaluation infrastructure with AI assistance. The original Git history identifies the contributors. [Team source](https://github.com/Tanlx473/2026CityUDGHackathon)
+
+Coverage is strongest for bounded Python maintenance. Public tests and fixtures cover only the behaviors they assert. Repository index quality, tool reliability, and final patch quality depend on the task and the model. Long-term memory remains opt-in. Report official evaluation by dataset revision, fixed task list, model, arm, and attempt policy.
+
+[MIT license](LICENSE) · [Contributors](CONTRIBUTORS.md) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Git history mapping](docs/flagship/history-map.txt) · [Career brief](docs/flagship/Career-Brief.md) · [Source reading and interview guide](docs/flagship/Interview-100.md)

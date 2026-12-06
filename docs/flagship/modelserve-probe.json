@@ -1,0 +1,116 @@
+{
+  "scope": "synthetic coding protocol diagnostic",
+  "endpoint": "local ModelServe",
+  "attempts": [
+    {
+      "protocol": "expression",
+      "request": {
+        "model": "qwen-local",
+        "temperature": 0,
+        "max_tokens": 128,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Fix this Python function. For zero count return 0. For all other counts preserve total / count. Output only the Python expression to put after return.\n\ndef average(total, count):\n    return total / count\n"
+          }
+        ]
+      },
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "def average(total, count):\n    return total / count if count else 0"
+            }
+          }
+        ],
+        "created": 1796538451,
+        "model": "qwen-local",
+        "system_fingerprint": "b13004-a105b1924",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 17,
+          "prompt_tokens": 72,
+          "total_tokens": 89,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "id": "chatcmpl-ip0KteXafV7W7OR6Dyi73hWq6T9ysqdG",
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 72,
+          "prompt_ms": 240.838,
+          "prompt_per_token_ms": 3.3449722222222222,
+          "prompt_per_second": 298.9561447944261,
+          "predicted_n": 17,
+          "predicted_ms": 234.056,
+          "predicted_per_token_ms": 14.6285,
+          "predicted_per_second": 68.35970878764056
+        }
+      },
+      "duration_seconds": 0.511,
+      "score": {
+        "protocol_valid": false,
+        "functional_candidate": null
+      }
+    },
+    {
+      "protocol": "structured_replace",
+      "request": {
+        "model": "qwen-local",
+        "temperature": 0,
+        "max_tokens": 128,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Fix this Python function. For zero count return 0. For all other counts preserve total / count. Output one JSON object with string keys \"old\" and \"new\". The old field must be the exact original return statement without indentation. The new field must be the full replacement return statement without indentation.\n\ndef average(total, count):\n    return total / count\n"
+          }
+        ]
+      },
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "```json\n{\n  \"old\": \"return total / count\",\n  \"new\": \"return total / count\"\n}\n```"
+            }
+          }
+        ],
+        "created": 1796538451,
+        "model": "qwen-local",
+        "system_fingerprint": "b13004-a105b1924",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 27,
+          "prompt_tokens": 102,
+          "total_tokens": 129,
+          "prompt_tokens_details": {
+            "cached_tokens": 46
+          }
+        },
+        "id": "chatcmpl-F9tGgTkFzLElGnQe31XFNgoEYN4QcWBB",
+        "timings": {
+          "cache_n": 46,
+          "prompt_n": 56,
+          "prompt_ms": 72.656,
+          "prompt_per_token_ms": 1.2974285714285716,
+          "prompt_per_second": 770.7553402334287,
+          "predicted_n": 27,
+          "predicted_ms": 389.068,
+          "predicted_per_token_ms": 14.964153846153845,
+          "predicted_per_second": 66.82636454295907
+        }
+      },
+      "duration_seconds": 0.514,
+      "score": {
+        "protocol_valid": false,
+        "functional_candidate": null
+      }
+    }
+  ]
+}

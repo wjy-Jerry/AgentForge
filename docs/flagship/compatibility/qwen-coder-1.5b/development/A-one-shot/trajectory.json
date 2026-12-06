@@ -1,0 +1,79 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "arg": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "arg",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "1cad9c8ebe8b5ce8ef757aeed951d2ed49f0740fac961a431bb6bd91742b5713"
+    },
+    "input_preflight_tokens": 1570,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"arg\": \"src/_pytest/nodes.py\",\n  \"old\": \"        chain = []\\n        item = self  # type: Optional[Node]\\n        while item is not None:\\n            chain.append(item)\\n            item = item.parent\\n        chain.reverse()\\n        return chain\\n\\n    def add_marker(\\n        self, marker: Union[str, MarkDecorator], append: bool = True\\n    ) -> None:\\n        \\\"\\\"\\\"dynamically add a marker object to the node.\\n\\n        :type marker: ``str`` or ``pytest.mark.*``  object\\n        :param marker:\\n            ``append=True`` whether to append the marker,\\n            if ``False`` insert at position ``0``.\\n        \\\"\\\"\\\"\\n        from _pytest.mark import MARK_GEN\\n\\n        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\\n\\n    def iter_markers(self, name: Optional[str] = None) -> Iterator[Mark]:\\n        \\\"\\\"\\\"\\n        :param name: if given, filter the results by the name attribute\\n\\n        iterate over all markers of the node\\n        \\\"\\\"\\\"\\n        return (x[1] for x in self.iter_markers_with_node(name=name))\\n\\n    def iter_markers_with_node(\\n        self, name: Optional[str] = None\\n    ) -> Iterator[Tuple[\\\"Node\\\", Mark]]:\\n        \\\"\\\"\\\"\\n        :param name: if given, filter the results by the name attribute\\n\\n        iterate over all markers of the node\\n        returns sequence of tuples (node, mark)\\n        \\\"\\\"\\\"\\n        for node in reversed(self.listchain()):\\n            for mark in node.own_markers:\\n                if name is None or getattr(mark, \\\"name\\\", None) == name:\\n                    yield node, mark\\n\\n    @overload\",\n  \"new\": \"        chain = []\\n        item = self  # type: Optional[Node]\\n        while item is not None:\\n            chain.append(item)\\n            item = item.parent\\n        chain.reverse()\\n        return chain\\n\\n    def add_marker(\\n        self, marker: Union[str, MarkDecorator], append: bool = True\\n    ) -> None:\\n        \\\"\\\"\\\"dynamically add a marker object to the node.\\n\\n        :type marker: ``str`` or ``pytest.mark.*``  object\\n        :param marker:\\n            ``append=True`` whether to append the marker,\\n            if ``False`` insert at position ``0``.\\n        \\\"\\\"\\\"\\n        from _pytest.mark import MARK_GEN\\n\\n        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\\n\\n    def iter_markers(self, name: Optional[str] = None) -> Iterator[Mark]:\\n        \\\"\\\"\\\"\\n        :param name: if given, filter the results by the name attribute\\n\\n        iterate over all markers of the node\\n        \\\"\\\"\\\"\\n        return (x[1] for x in self.iter_markers_with_node(name=name))\\n\\n    def iter_markers_with_node(\\n        self, name: Optional[str] = None\\n    ) -> Iterator[Tuple[\\\"Node\\\", Mark]]:\\n        \\\"\\\"\\\"\\n        :param name: if given, filter the results by the name attribute\\n\\n        iterate over all markers of the node\\n        returns sequence of tuples (node, mark)\\n        \\\"\\\"\\\"\\n        for node in reversed(self.listchain()):\\n            for mark in node.own_markers:\\n                if name is None or getattr(mark, \\\"name\\\", None) == name:\\n                    yield node, mark\\n\\n    @overload\"\n}"
+          }
+        }
+      ],
+      "created": 1796559791,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 967,
+        "prompt_tokens": 1570,
+        "total_tokens": 2537,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "id": "chatcmpl-2mrWXVrfWVthZpemqTWq9eBYlLQ63BKa",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1570,
+        "prompt_ms": 487.53,
+        "prompt_per_token_ms": 0.31052866242038213,
+        "prompt_per_second": 3220.314647303756,
+        "predicted_n": 967,
+        "predicted_ms": 5583.032,
+        "predicted_per_token_ms": 5.779536231884058,
+        "predicted_per_second": 173.0242635184609
+      }
+    },
+    "elapsed_s": 6.208,
+    "charged_tokens": 2537
+  }
+]

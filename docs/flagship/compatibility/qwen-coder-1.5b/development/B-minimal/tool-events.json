@@ -1,0 +1,104 @@
+[
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "output_token_limit"
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "unsupported_or_out_of_scope_action"
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "unsupported_or_out_of_scope_action"
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "unsupported_or_out_of_scope_action"
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "unsupported_or_out_of_scope_action"
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "unsupported_or_out_of_scope_action"
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "action_rejected",
+    "data": {
+      "reason": "unsupported_or_out_of_scope_action"
+    }
+  }
+]

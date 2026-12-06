@@ -17,7 +17,7 @@ from pathlib import Path
 from harness.knowledge import CodeKnowledge
 
 
-BASELINE = "20afc60cd6917e35e672b834bec0a7f8eb09a68d"
+BASELINE = "dec6d7053866409330f30e5e918cdac25b5b0c03"
 RANK = 48
 VOCAB_LIMIT = 4096
 # Public, hand-judged file-location probes pinned to BASELINE before scoring either retriever.

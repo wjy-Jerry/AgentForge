@@ -1,0 +1,10 @@
+{
+  "patch_emitted": false,
+  "failure": "unchanged_replacement",
+  "tool_calls": 1,
+  "model_calls": 1,
+  "input_tokens": 1570,
+  "output_tokens": 967,
+  "missing_usage": 0,
+  "seconds": 6.244
+}

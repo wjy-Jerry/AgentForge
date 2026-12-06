@@ -1,0 +1,177 @@
+{
+  "evidence_redactions": {
+    "compatibility/qwen-coder-1.5b-service-log-replay/gateway-512-rejects-1024.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/short-json.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/short-native.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/short-schema.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/strict-1024.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/strict-2048.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/strict-4096.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b-service-log-replay/strict-512.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/development/A-one-shot/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/development/B-minimal/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 4,
+      "prompt_payloads": 7
+    },
+    "compatibility/qwen-coder-1.5b/development/C-harness/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 2
+    },
+    "compatibility/qwen-coder-1.5b/diagnostic/B-staged/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 7
+    },
+    "compatibility/qwen-coder-1.5b/diagnostic/D-compact-plan/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 3
+    },
+    "compatibility/qwen-coder-1.5b/gateway-512-rejects-1024.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/short-json.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/short-native.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/short-schema.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/strict-1024.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/strict-2048.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/strict-4096.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen-coder-1.5b/strict-512.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/development/A-one-shot/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/development/B-minimal/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 5
+    },
+    "compatibility/qwen3-4b-q4/development/C-harness/trajectory.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 2
+    },
+    "compatibility/qwen3-4b-q4/gateway-512-rejects-1024.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/short-json.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/short-native.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/short-schema.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/strict-1024.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/strict-2048.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/strict-4096.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "compatibility/qwen3-4b-q4/strict-512.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 1
+    },
+    "recovery/models/qwen-coder-1.5b.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 3
+    },
+    "recovery/models/qwen-instruct-0.5b.json": {
+      "email_fields": 0,
+      "profile_fields": 0,
+      "prompt_payloads": 3
+    }
+  },
+  "historical_commits": 131,
+  "preserved_privately": "Original model replies, original Git objects and scorer-only task data",
+  "public_manifest": "Task metadata and original manifest digest. Regenerate the exact inputs from pinned Arrow."
+}

@@ -1,0 +1,255 @@
+{
+  "model": "qwen-instruct-0.5b",
+  "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "transport": "ModelServe -> llama.cpp",
+  "context_window": 4096,
+  "template_sha256": "bbfb42f2b5a4a3766b7c3864d6b133ed57964397fe37b1352e1d9d704f0d7d14",
+  "template": "{%- if tools %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if messages[0]['role'] == 'system' %}\n        {{- messages[0]['content'] }}\n    {%- else %}\n        {{- 'You are Qwen, created by Alibaba Cloud. You are a helpful assistant.' }}\n    {%- endif %}\n    {{- \"\\n\\n# Tools\\n\\nYou may call one or more functions to assist with the user query.\\n\\nYou are provided with function signatures within <tools></tools> XML tags:\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\\n\\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\\n<tool_call>\\n{{\\\"name\\\": <function-name>, \\\"arguments\\\": <args-json-object>}}\\n</tool_call><|im_end|>\\n\" }}\n{%- else %}\n    {%- if messages[0]['role'] == 'system' %}\n        {{- '<|im_start|>system\\n' + messages[0]['content'] + '<|im_end|>\\n' }}\n    {%- else %}\n        {{- '<|im_start|>system\\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- for message in messages %}\n    {%- if (message.role == \"user\") or (message.role == \"system\" and not loop.first) or (message.role == \"assistant\" and not message.tool_calls) %}\n        {{- '<|im_start|>' + message.role + '\\n' + message.content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {{- '<|im_start|>' + message.role }}\n        {%- if message.content %}\n            {{- '\\n' + message.content }}\n        {%- endif %}\n        {%- for tool_call in message.tool_calls %}\n            {%- if tool_call.function is defined %}\n                {%- set tool_call = tool_call.function %}\n            {%- endif %}\n            {{- '\\n<tool_call>\\n{\"name\": \"' }}\n            {{- tool_call.name }}\n            {{- '\", \"arguments\": ' }}\n            {{- tool_call.arguments | tojson }}\n            {{- '}\\n</tool_call>' }}\n        {%- endfor %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if (loop.index0 == 0) or (messages[loop.index0 - 1].role != \"tool\") %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- message.content }}\n        {{- '\\n</tool_response>' }}\n        {%- if loop.last or (messages[loop.index0 + 1].role != \"tool\") %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n{%- endif %}",
+  "scope": "synthetic exact-edit diagnostic",
+  "stop_policy": "server template EOS, no custom stop, 160 output tokens",
+  "attempts": [
+    {
+      "protocol": "plain_json",
+      "request": {
+        "model": "qwen-local",
+        "temperature": 0,
+        "seed": 27,
+        "max_tokens": 160,
+        "message_content_sha256": "9bc1f4777a1bc4efa0218415aed049ba18c4d0e6f7457c6061d3988a05c459e4"
+      },
+      "reply": {
+        "status": 200,
+        "body": {
+          "choices": [
+            {
+              "finish_reason": "stop",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "```json\n{\n  \"old\": \"return total / count\",\n  \"new\": \"return 0 if count == 0 else total / count\"\n}\n```"
+              }
+            }
+          ],
+          "created": 1796556770,
+          "model": "qwen-local",
+          "system_fingerprint": "b13004-a105b1924",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 35,
+            "prompt_tokens": 95,
+            "total_tokens": 130,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "id": "chatcmpl-SC8xvKxXgWSfxNGCfc3ISKK224AA4qlE",
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 95,
+            "prompt_ms": 208.628,
+            "prompt_per_token_ms": 2.196084210526316,
+            "prompt_per_second": 455.3559445520257,
+            "predicted_n": 35,
+            "predicted_ms": 337.05,
+            "predicted_per_token_ms": 9.913235294117648,
+            "predicted_per_second": 100.87524106215696
+          }
+        }
+      },
+      "elapsed_seconds": 0.58,
+      "verdict": {
+        "strict": {
+          "protocol_valid": false,
+          "functional_candidate": null,
+          "finish_reason": "stop"
+        },
+        "limited_repair": {
+          "protocol_valid": true,
+          "functional_candidate": true,
+          "checks_passed": 4,
+          "checks_total": 4
+        }
+      }
+    },
+    {
+      "protocol": "constrained_json",
+      "request": {
+        "model": "qwen-local",
+        "temperature": 0,
+        "seed": 27,
+        "max_tokens": 160,
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "line_edit",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "old": {
+                  "type": "string"
+                },
+                "new": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "old",
+                "new"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "message_content_sha256": "5f424ff07dcc751ef3fa1c4ecce0c02423b061ab4a20f3a5873032bdbbad9d6c"
+      },
+      "reply": {
+        "status": 200,
+        "body": {
+          "choices": [
+            {
+              "finish_reason": "stop",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "{\n  \"old\": \"return total / count\",\n  \"new\": \"return 0 if count == 0 else total / count\"\n}"
+              }
+            }
+          ],
+          "created": 1796556771,
+          "model": "qwen-local",
+          "system_fingerprint": "b13004-a105b1924",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 35,
+            "prompt_tokens": 94,
+            "total_tokens": 129,
+            "prompt_tokens_details": {
+              "cached_tokens": 81
+            }
+          },
+          "id": "chatcmpl-qRngku3WrQmNaiRjitZCiUA5EtvDV0kP",
+          "timings": {
+            "cache_n": 81,
+            "prompt_n": 13,
+            "prompt_ms": 46.581,
+            "prompt_per_token_ms": 3.5831538461538464,
+            "prompt_per_second": 279.08374659195806,
+            "predicted_n": 35,
+            "predicted_ms": 338.974,
+            "predicted_per_token_ms": 9.969823529411764,
+            "predicted_per_second": 100.30267808150478
+          }
+        }
+      },
+      "elapsed_seconds": 0.451,
+      "verdict": {
+        "strict": {
+          "protocol_valid": true,
+          "functional_candidate": true,
+          "checks_passed": 4,
+          "checks_total": 4,
+          "finish_reason": "stop"
+        }
+      }
+    },
+    {
+      "protocol": "native_tool",
+      "request": {
+        "model": "qwen-local",
+        "temperature": 0,
+        "seed": 27,
+        "max_tokens": 160,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "replace_line",
+              "description": "Propose an exact original and replacement line.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "old": {
+                    "type": "string"
+                  },
+                  "new": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "old",
+                  "new"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "replace_line"
+          }
+        },
+        "message_content_sha256": "b036d8286e003b5e3d6d1f2aea152bc30bafab3f43394281b937da31ae804095"
+      },
+      "reply": {
+        "status": 200,
+        "body": {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "name": "replace_line",
+                      "arguments": "{\"old\": \"average\", \"new\": \"0 if count is zero and preserve the original division otherwise. Match the original source line exactly, excluding indentation. Include a full replacement return line, excluding indentation.\"}"
+                    },
+                    "id": "WP8PI7Vuq6wZ0cjKJJ7pBfuw6jkXke9Y"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1796556772,
+          "model": "qwen-local",
+          "system_fingerprint": "b13004-a105b1924",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 57,
+            "prompt_tokens": 251,
+            "total_tokens": 308,
+            "prompt_tokens_details": {
+              "cached_tokens": 18
+            }
+          },
+          "id": "chatcmpl-VE1H33IJJcMSo5zt6BPb6UkLSgjC6RQZ",
+          "timings": {
+            "cache_n": 18,
+            "prompt_n": 233,
+            "prompt_ms": 57.353,
+            "prompt_per_token_ms": 0.24615021459227468,
+            "prompt_per_second": 4062.559935835963,
+            "predicted_n": 57,
+            "predicted_ms": 700.528,
+            "predicted_per_token_ms": 12.509428571428572,
+            "predicted_per_second": 79.93970262430624
+          }
+        }
+      },
+      "elapsed_seconds": 0.812,
+      "verdict": {
+        "strict": {
+          "protocol_valid": false,
+          "functional_candidate": null,
+          "finish_reason": "tool_calls"
+        }
+      }
+    }
+  ]
+}

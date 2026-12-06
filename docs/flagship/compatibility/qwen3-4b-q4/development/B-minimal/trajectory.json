@@ -1,0 +1,427 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "ceda586bc840d098a1342ff7b64cfb6ee2c9cc02ae5f643821f1789ccdb1f469"
+    },
+    "input_preflight_tokens": 1626,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"op\": \"read\",\n  \"arg\": \"src/_pytest/nodes.py\",\n  \"line\": 1,\n  \"old\": \"\",\n  \"new\": \"\"\n}"
+          }
+        }
+      ],
+      "created": 1796560972,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 39,
+        "prompt_tokens": 1626,
+        "total_tokens": 1665,
+        "prompt_tokens_details": {
+          "cached_tokens": 34
+        }
+      },
+      "id": "chatcmpl-PfXyH1o39YBPMWq74YCp6K0fcFCnfm8J",
+      "timings": {
+        "cache_n": 34,
+        "prompt_n": 1592,
+        "prompt_ms": 832.06,
+        "prompt_per_token_ms": 0.5226507537688442,
+        "prompt_per_second": 1913.323558397231,
+        "predicted_n": 39,
+        "predicted_ms": 778.027,
+        "predicted_per_token_ms": 20.474394736842108,
+        "predicted_per_second": 48.8414926474274
+      }
+    },
+    "elapsed_s": 1.96,
+    "charged_tokens": 1665
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "ceda586bc840d098a1342ff7b64cfb6ee2c9cc02ae5f643821f1789ccdb1f469"
+    },
+    "input_preflight_tokens": 2468,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"src/_pytest/nodes.py\", \"line\": 1, \"old\": \"\", \"new\": \"\"}"
+          }
+        }
+      ],
+      "created": 1796560973,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 2468,
+        "total_tokens": 2501,
+        "prompt_tokens_details": {
+          "cached_tokens": 1626
+        }
+      },
+      "id": "chatcmpl-7qMlIChXX3ewq2RVq0mnfYvJdJ3RDhcW",
+      "timings": {
+        "cache_n": 1626,
+        "prompt_n": 842,
+        "prompt_ms": 458.179,
+        "prompt_per_token_ms": 0.5441555819477434,
+        "prompt_per_second": 1837.7097160716662,
+        "predicted_n": 33,
+        "predicted_ms": 662.026,
+        "predicted_per_token_ms": 20.6883125,
+        "predicted_per_second": 48.33647016884534
+      }
+    },
+    "elapsed_s": 1.241,
+    "charged_tokens": 2501
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "ceda586bc840d098a1342ff7b64cfb6ee2c9cc02ae5f643821f1789ccdb1f469"
+    },
+    "input_preflight_tokens": 3310,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"read\", \"arg\": \"src/_pytest/nodes.py\", \"line\": 253, \"old\": \"    def add_marker(\\n        self, marker: Union[str, MarkDecorator], append: bool = True\\n    ) -> None:\\n        \\\"\\\"\\\"dynamically add a marker object to the node.\\n\\n        :type marker: ``str`` or ``pytest.mark.*``  object\\n        :param marker:\\n            ``append=True`` whether to append the marker,\\n            if ``False`` insert at position ``0``.\\n        \\\"\\\"\\\"\\n        from _pytest.mark import MARK_GEN\\n\\n        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\", \"new\": \"    def add_marker(\\n        self, marker: Union[str, MarkDecorator], append: bool = True\\n    ) -> None:\\n        \\\"\\\"\\\"dynamically add a marker object to the node.\\n\\n        :type marker: ``str`` or ``pytest.mark.*``  object\\n        :param marker:\\n            ``append=True`` whether to append the marker,\\n            if ``False`` insert at position ``0``.\\n        \\\"\\\"\\\"\\n        from _pytest.mark import MARK_GEN\\n\\n        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\\n\\n        # Ensure that xfail markers are respected during test execution\\n        # If the node has an xfail marker, the test should be treated as xfail\\n        if marker_.name == 'xfail':\\n            self._xfail = True\\n            self._xfail_reason = marker_.args.get('reason') or 'unknown'\\n            self._xfail_is_dynamic = True\"}"
+          }
+        }
+      ],
+      "created": 1796560985,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 536,
+        "prompt_tokens": 3310,
+        "total_tokens": 3846,
+        "prompt_tokens_details": {
+          "cached_tokens": 2500
+        }
+      },
+      "id": "chatcmpl-wcs5WawupKYfHvatfzZeBftl3BihUghj",
+      "timings": {
+        "cache_n": 2500,
+        "prompt_n": 810,
+        "prompt_ms": 478.276,
+        "prompt_per_token_ms": 0.5904641975308642,
+        "prompt_per_second": 1693.5827848355343,
+        "predicted_n": 536,
+        "predicted_ms": 11418.07,
+        "predicted_per_token_ms": 21.34218691588785,
+        "predicted_per_second": 46.855554397547046
+      }
+    },
+    "elapsed_s": 12.013,
+    "charged_tokens": 3846
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "ceda586bc840d098a1342ff7b64cfb6ee2c9cc02ae5f643821f1789ccdb1f469"
+    },
+    "input_preflight_tokens": 4750,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"edit\", \"arg\": \"src/_pytest/nodes.py\", \"line\": 268, \"old\": \"    def add_marker(\\n        self, marker: Union[str, MarkDecorator], append: bool = True\\n    ) -> None:\\n        \\\"\\\"\\\"dynamically add a marker object to the node.\\n\\n        :type marker: ``str`` or ``pytest.mark.*``  object\\n        :param marker:\\n            ``append=True`` whether to append the marker,\\n            if ``False`` insert at position ``0``.\\n        \\\"\\\"\\\"\\n        from _pytest.mark import MARK_GEN\\n\\n        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\", \"new\": \"    def add_marker(\\n        self, marker: Union[str, MarkDecorator], append: bool = True\\n    ) -> None:\\n        \\\"\\\"\\\"dynamically add a marker object to the node.\\n\\n        :type marker: ``str`` or ``pytest.mark.*``  object\\n        :param marker:\\n            ``append=True`` whether to append the marker,\\n            if ``False`` insert at position ``0``.\\n        \\\"\\\"\\\"\\n        from _pytest.mark import MARK_GEN\\n\\n        if isinstance(marker, MarkDecorator):\\n            marker_ = marker\\n        elif isinstance(marker, str):\\n            marker_ = getattr(MARK_GEN, marker)\\n        else:\\n            raise ValueError(\\\"is not a string or pytest.mark.* Marker\\\")\\n        self.keywords[marker_.name] = marker_\\n        if append:\\n            self.own_markers.append(marker_.mark)\\n        else:\\n            self.own_markers.insert(0, marker_.mark)\\n\\n        # Ensure that xfail markers are respected during test execution\\n        # If the node has an xfail marker, the test should be treated as xfail\\n        if marker_.name == 'xfail':\\n            self._xfail = True\\n            self._xfail_reason = marker_.args.get('reason') or 'unknown'\\n            self._xfail_is_dynamic = True\"}"
+          }
+        }
+      ],
+      "created": 1796560998,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 536,
+        "prompt_tokens": 4750,
+        "total_tokens": 5286,
+        "prompt_tokens_details": {
+          "cached_tokens": 3845
+        }
+      },
+      "id": "chatcmpl-pBDrZCQO0b5OMPNQUqTCFJgRgHtQE13s",
+      "timings": {
+        "cache_n": 3845,
+        "prompt_n": 905,
+        "prompt_ms": 598.532,
+        "prompt_per_token_ms": 0.6613613259668508,
+        "prompt_per_second": 1512.0327735192102,
+        "predicted_n": 536,
+        "predicted_ms": 12120.536,
+        "predicted_per_token_ms": 22.655207476635514,
+        "predicted_per_second": 44.13996212708745
+      }
+    },
+    "elapsed_s": 12.846,
+    "charged_tokens": 5286
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "coding_action",
+          "strict": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "arg": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "arg",
+              "line",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "temperature": 0,
+      "seed": 27,
+      "max_tokens": 2048,
+      "message_content_sha256": "ceda586bc840d098a1342ff7b64cfb6ee2c9cc02ae5f643821f1789ccdb1f469"
+    },
+    "input_preflight_tokens": 5662,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"op\": \"submit\", \"arg\": \"\", \"line\": 1, \"old\": \"\", \"new\": \"\"}"
+          }
+        }
+      ],
+      "created": 1796561006,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 27,
+        "prompt_tokens": 5662,
+        "total_tokens": 5689,
+        "prompt_tokens_details": {
+          "cached_tokens": 5285
+        }
+      },
+      "id": "chatcmpl-arLnlpWWcwP1OAfn43huoyMdam5a7VX7",
+      "timings": {
+        "cache_n": 5285,
+        "prompt_n": 377,
+        "prompt_ms": 419.624,
+        "prompt_per_token_ms": 1.1130610079575598,
+        "prompt_per_second": 898.4233504280022,
+        "predicted_n": 27,
+        "predicted_ms": 646.543,
+        "predicted_per_token_ms": 24.867038461538463,
+        "predicted_per_second": 40.21387595256619
+      }
+    },
+    "elapsed_s": 1.305,
+    "charged_tokens": 5689
+  }
+]

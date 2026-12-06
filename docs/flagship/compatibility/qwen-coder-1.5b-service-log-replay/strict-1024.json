@@ -1,0 +1,69 @@
+{
+  "case": "strict-1024",
+  "http": 200,
+  "input_preflight": 7219,
+  "requested_output": 1024,
+  "port": 19601,
+  "elapsed_s": 2.073,
+  "request": {
+    "response_format": {
+      "type": "json_object"
+    },
+    "model": "qwen-local",
+    "temperature": 0,
+    "seed": 27,
+    "max_tokens": 1024,
+    "message_content_sha256": "dec0bf706c128568466bc2faf4454c0daa01e92b90ca276a68ed248f28ac7a67"
+  },
+  "raw_response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"acceptance\": [\n    \"pytest 6.0.0rc0 raises an error when dynamically adding an xfail marker in test no longer ignores failure\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest-5.4.3\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest-6.0.0rc1\",\n      \"start_line\": 1,\n      \"offset\": 0\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"1\",\n      \"goal\": \"Add an xfail marker to the test `test_xfail_test` in `test_foo.py`\",\n      \"after\": [],\n      \"paths\": [\n        \"src/_pytest/nodes.py\",\n        \"src/_pytest/mark.py\",\n        \"src/_pytest/test_foo.py\"\n      ]\n    },\n    {\n      \"id\": \"2\",\n      \"goal\": \"Update the test to handle the new error\",\n      \"after\": [\"1\"],\n      \"paths\": [\n        \"src/_pytest/nodes.py\",\n        \"src/_pytest/test_foo.py\"\n      ]\n    }\n  ]\n}"
+        }
+      }
+    ],
+    "created": 1796560739,
+    "model": "qwen-local",
+    "system_fingerprint": "b13004-a105b1924",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 305,
+      "prompt_tokens": 7219,
+      "total_tokens": 7524,
+      "prompt_tokens_details": {
+        "cached_tokens": 7218
+      }
+    },
+    "id": "chatcmpl-pZOdFrjdrc8u5V4TWlv3N98ToQnWLwi6",
+    "timings": {
+      "cache_n": 7218,
+      "prompt_n": 1,
+      "prompt_ms": 10.659,
+      "prompt_per_token_ms": 10.659,
+      "prompt_per_second": 93.81743127873158,
+      "predicted_n": 305,
+      "predicted_ms": 1962.549,
+      "predicted_per_token_ms": 6.455753289473684,
+      "predicted_per_second": 154.90059101709053
+    }
+  },
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 305,
+    "prompt_tokens": 7219,
+    "total_tokens": 7524,
+    "prompt_tokens_details": {
+      "cached_tokens": 7218
+    }
+  },
+  "strict": {
+    "parsed": true,
+    "schema_keys_matched": true,
+    "basic_shape": true
+  },
+  "usage_sum_ok": true
+}

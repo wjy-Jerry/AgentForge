@@ -1,0 +1,131 @@
+[
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "read",
+      "arg": "src/_pytest/nodes.py",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "tool_result",
+    "data": {
+      "op": "read",
+      "result": {
+        "path": "src/_pytest/nodes.py",
+        "source": "git",
+        "commit_sha": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+        "blob": "560548aea64b0f1c148c9284686df9e094f166ca",
+        "digest": "384abce9e2791e74649e03f381a5cb3f14001a44c2d2c73f15408d61b2f184bb",
+        "start": 1,
+        "end": 75,
+        "total_lines": 666,
+        "text": "import os\nimport warnings\nfrom functools import lru_cache\nfrom typing import Callable\nfrom typing import Dict\nfrom typing import Iterable\nfrom typing import Iterator\nfrom typing import List\nfrom typing import Optional\nfrom typing import Sequence\nfrom typing import Set\nfrom typing import Tuple\nfrom typing import TypeVar\nfrom typing import Union\n\nimport py\n\nimport _pytest._code\nfrom _pytest._code import getfslineno\nfrom _pytest._code.code import ExceptionInfo\nfrom _pytest._code.code import TerminalRepr\nfrom _pytest.compat import cached_property\nfrom _pytest.compat import overload\nfrom _pytest.compat import TYPE_CHECKING\nfrom _pytest.config import Config\nfrom _pytest.config import ConftestImportFailure\nfrom _pytest.config import PytestPluginManager\nfrom _pytest.deprecated import NODE_USE_FROM_PARENT\nfrom _pytest.fixtures import FixtureDef\nfrom _pytest.fixtures import FixtureLookupError\nfrom _pytest.mark.structures import Mark\nfrom _pytest.mark.structures import MarkDecorator\nfrom _pytest.mark.structures import NodeKeywords\nfrom _pytest.outcomes import fail\nfrom _pytest.pathlib import Path\nfrom _pytest.store import Store\n\nif TYPE_CHECKING:\n    from typing import Type\n\n    # Imported here due to circular import.\n    from _pytest.main import Session\n    from _pytest.warning_types import PytestWarning\n    from _pytest._code.code import _TracebackStyle\n\n\nSEP = \"/\"\n\ntracebackcutdir = py.path.local(_pytest.__file__).dirpath()\n\n\n@lru_cache(maxsize=None)\ndef _splitnode(nodeid: str) -> Tuple[str, ...]:\n    \"\"\"Split a nodeid into constituent 'parts'.\n\n    Node IDs are strings, and can be things like:\n        ''\n        'testing/code'\n        'testing/code/test_excinfo.py'\n        'testing/code/test_excinfo.py::TestFormattedExcinfo'\n\n    Return values are lists e.g.\n        []\n        ['testing', 'code']\n        ['testing', 'code', 'test_excinfo.py']\n        ['testing', 'code', 'test_excinfo.py', 'TestFormattedExcinfo']\n    \"\"\"\n    if nodeid == \"\":\n        # If there is no root node at all, return an empty list so the caller's logic can remain sane\n        return ()\n    parts = nodeid.split(SEP)\n    # Replace single last element 'test_foo.py::Bar' with multiple elements 'test_foo.py', 'Bar'\n    parts[-1:] = parts[-1].split(\"::\")\n    # Convert parts into a tuple to avoid possible errors with caching of a mutable type\n    return tuple(parts)",
+        "truncated": false,
+        "next_offset": null
+      }
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "read",
+      "arg": "src/_pytest/nodes.py",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  },
+  {
+    "kind": "tool_result",
+    "data": {
+      "op": "read",
+      "result": {
+        "path": "src/_pytest/nodes.py",
+        "source": "git",
+        "commit_sha": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+        "blob": "560548aea64b0f1c148c9284686df9e094f166ca",
+        "digest": "384abce9e2791e74649e03f381a5cb3f14001a44c2d2c73f15408d61b2f184bb",
+        "start": 1,
+        "end": 75,
+        "total_lines": 666,
+        "text": "import os\nimport warnings\nfrom functools import lru_cache\nfrom typing import Callable\nfrom typing import Dict\nfrom typing import Iterable\nfrom typing import Iterator\nfrom typing import List\nfrom typing import Optional\nfrom typing import Sequence\nfrom typing import Set\nfrom typing import Tuple\nfrom typing import TypeVar\nfrom typing import Union\n\nimport py\n\nimport _pytest._code\nfrom _pytest._code import getfslineno\nfrom _pytest._code.code import ExceptionInfo\nfrom _pytest._code.code import TerminalRepr\nfrom _pytest.compat import cached_property\nfrom _pytest.compat import overload\nfrom _pytest.compat import TYPE_CHECKING\nfrom _pytest.config import Config\nfrom _pytest.config import ConftestImportFailure\nfrom _pytest.config import PytestPluginManager\nfrom _pytest.deprecated import NODE_USE_FROM_PARENT\nfrom _pytest.fixtures import FixtureDef\nfrom _pytest.fixtures import FixtureLookupError\nfrom _pytest.mark.structures import Mark\nfrom _pytest.mark.structures import MarkDecorator\nfrom _pytest.mark.structures import NodeKeywords\nfrom _pytest.outcomes import fail\nfrom _pytest.pathlib import Path\nfrom _pytest.store import Store\n\nif TYPE_CHECKING:\n    from typing import Type\n\n    # Imported here due to circular import.\n    from _pytest.main import Session\n    from _pytest.warning_types import PytestWarning\n    from _pytest._code.code import _TracebackStyle\n\n\nSEP = \"/\"\n\ntracebackcutdir = py.path.local(_pytest.__file__).dirpath()\n\n\n@lru_cache(maxsize=None)\ndef _splitnode(nodeid: str) -> Tuple[str, ...]:\n    \"\"\"Split a nodeid into constituent 'parts'.\n\n    Node IDs are strings, and can be things like:\n        ''\n        'testing/code'\n        'testing/code/test_excinfo.py'\n        'testing/code/test_excinfo.py::TestFormattedExcinfo'\n\n    Return values are lists e.g.\n        []\n        ['testing', 'code']\n        ['testing', 'code', 'test_excinfo.py']\n        ['testing', 'code', 'test_excinfo.py', 'TestFormattedExcinfo']\n    \"\"\"\n    if nodeid == \"\":\n        # If there is no root node at all, return an empty list so the caller's logic can remain sane\n        return ()\n    parts = nodeid.split(SEP)\n    # Replace single last element 'test_foo.py::Bar' with multiple elements 'test_foo.py', 'Bar'\n    parts[-1:] = parts[-1].split(\"::\")\n    # Convert parts into a tuple to avoid possible errors with caching of a mutable type\n    return tuple(parts)",
+        "truncated": false,
+        "next_offset": null
+      }
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "read",
+      "arg": "src/_pytest/nodes.py",
+      "line": 253,
+      "old": "    def add_marker(\n        self, marker: Union[str, MarkDecorator], append: bool = True\n    ) -> None:\n        \"\"\"dynamically add a marker object to the node.\n\n        :type marker: ``str`` or ``pytest.mark.*``  object\n        :param marker:\n            ``append=True`` whether to append the marker,\n            if ``False`` insert at position ``0``.\n        \"\"\"\n        from _pytest.mark import MARK_GEN\n\n        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)",
+      "new": "    def add_marker(\n        self, marker: Union[str, MarkDecorator], append: bool = True\n    ) -> None:\n        \"\"\"dynamically add a marker object to the node.\n\n        :type marker: ``str`` or ``pytest.mark.*``  object\n        :param marker:\n            ``append=True`` whether to append the marker,\n            if ``False`` insert at position ``0``.\n        \"\"\"\n        from _pytest.mark import MARK_GEN\n\n        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)\n\n        # Ensure that xfail markers are respected during test execution\n        # If the node has an xfail marker, the test should be treated as xfail\n        if marker_.name == 'xfail':\n            self._xfail = True\n            self._xfail_reason = marker_.args.get('reason') or 'unknown'\n            self._xfail_is_dynamic = True"
+    }
+  },
+  {
+    "kind": "tool_result",
+    "data": {
+      "op": "read",
+      "result": {
+        "path": "src/_pytest/nodes.py",
+        "source": "git",
+        "commit_sha": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+        "blob": "560548aea64b0f1c148c9284686df9e094f166ca",
+        "digest": "384abce9e2791e74649e03f381a5cb3f14001a44c2d2c73f15408d61b2f184bb",
+        "start": 253,
+        "end": 327,
+        "total_lines": 666,
+        "text": "        chain = []\n        item = self  # type: Optional[Node]\n        while item is not None:\n            chain.append(item)\n            item = item.parent\n        chain.reverse()\n        return chain\n\n    def add_marker(\n        self, marker: Union[str, MarkDecorator], append: bool = True\n    ) -> None:\n        \"\"\"dynamically add a marker object to the node.\n\n        :type marker: ``str`` or ``pytest.mark.*``  object\n        :param marker:\n            ``append=True`` whether to append the marker,\n            if ``False`` insert at position ``0``.\n        \"\"\"\n        from _pytest.mark import MARK_GEN\n\n        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)\n\n    def iter_markers(self, name: Optional[str] = None) -> Iterator[Mark]:\n        \"\"\"\n        :param name: if given, filter the results by the name attribute\n\n        iterate over all markers of the node\n        \"\"\"\n        return (x[1] for x in self.iter_markers_with_node(name=name))\n\n    def iter_markers_with_node(\n        self, name: Optional[str] = None\n    ) -> Iterator[Tuple[\"Node\", Mark]]:\n        \"\"\"\n        :param name: if given, filter the results by the name attribute\n\n        iterate over all markers of the node\n        returns sequence of tuples (node, mark)\n        \"\"\"\n        for node in reversed(self.listchain()):\n            for mark in node.own_markers:\n                if name is None or getattr(mark, \"name\", None) == name:\n                    yield node, mark\n\n    @overload\n    def get_closest_marker(self, name: str) -> Optional[Mark]:\n        raise NotImplementedError()\n\n    @overload  # noqa: F811\n    def get_closest_marker(self, name: str, default: Mark) -> Mark:  # noqa: F811\n        raise NotImplementedError()\n\n    def get_closest_marker(  # noqa: F811\n        self, name: str, default: Optional[Mark] = None\n    ) -> Optional[Mark]:\n        \"\"\"return the first marker matching the name, from closest (for example function) to farther level (for example\n        module level).\n\n        :param default: fallback return value of no marker was found\n        :param name: name to filter by\n        \"\"\"\n        return next(self.iter_markers(name=name), default)\n\n    def listextrakeywords(self) -> Set[str]:\n        \"\"\" Return a set of all extra keywords in self and any parents.\"\"\"",
+        "truncated": false,
+        "next_offset": null
+      }
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "edit",
+      "arg": "src/_pytest/nodes.py",
+      "line": 268,
+      "old": "    def add_marker(\n        self, marker: Union[str, MarkDecorator], append: bool = True\n    ) -> None:\n        \"\"\"dynamically add a marker object to the node.\n\n        :type marker: ``str`` or ``pytest.mark.*``  object\n        :param marker:\n            ``append=True`` whether to append the marker,\n            if ``False`` insert at position ``0``.\n        \"\"\"\n        from _pytest.mark import MARK_GEN\n\n        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)",
+      "new": "    def add_marker(\n        self, marker: Union[str, MarkDecorator], append: bool = True\n    ) -> None:\n        \"\"\"dynamically add a marker object to the node.\n\n        :type marker: ``str`` or ``pytest.mark.*``  object\n        :param marker:\n            ``append=True`` whether to append the marker,\n            if ``False`` insert at position ``0``.\n        \"\"\"\n        from _pytest.mark import MARK_GEN\n\n        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)\n\n        # Ensure that xfail markers are respected during test execution\n        # If the node has an xfail marker, the test should be treated as xfail\n        if marker_.name == 'xfail':\n            self._xfail = True\n            self._xfail_reason = marker_.args.get('reason') or 'unknown'\n            self._xfail_is_dynamic = True"
+    }
+  },
+  {
+    "kind": "tool_result",
+    "data": {
+      "op": "edit",
+      "result": {
+        "public_tests": {
+          "exit_code": 0,
+          "counts": {
+            "tests": 104,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "failures": [],
+          "output": "........................................................................ [ 69%]\n................................                                         [100%]\n=============================== warnings summary ===============================\nsrc/_pytest/junitxml.py:446\n  /tmp/repository/src/_pytest/junitxml.py:446: PytestDeprecationWarning: The 'junit_family' default value will change to 'xunit2' in pytest 6.0. See:\n    https://docs.pytest.org/en/stable/deprecations.html#junit-family-default-value-change-to-xunit2\n  for more information.\n    _issue_warning_captured(deprecated.JUNIT_XML_DEFAULT_FAMILY, config.hook, 2)\n\ntesting/test_assertion.py::test_assert_tuple_warning\ntesting/test_assertion.py::test_assert_tuple_warning\n  /tmp/repository/src/_pytest/compat.py:340: PytestDeprecationWarning: The TerminalReporter.writer attribute is deprecated, use TerminalReporter._tw instead at your own risk.\n  See https://docs.pytest.org/en/stable/deprecations.html#terminalreporter-writer for more information.\n    return getattr(object, name, default)\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------------------- generated xml file: /tmp/pytest.xml ----------------------\n104 passed, 3 warnings in 6.16s\n",
+          "duration_ms": 7376,
+          "error": null,
+          "reproduction_outcome": null
+        }
+      }
+    }
+  },
+  {
+    "kind": "tool_requested",
+    "data": {
+      "op": "submit",
+      "arg": "",
+      "line": 1,
+      "old": "",
+      "new": ""
+    }
+  }
+]

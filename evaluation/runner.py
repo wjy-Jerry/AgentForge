@@ -24,8 +24,8 @@ from harness.contracts import Acceptance, RunRequest
 from harness.runtime import execute, spec_for
 from harness.sandbox import DockerExecutor, FixtureExecutor
 
-A0 = "b07b9350319807d3ad0f45df2e7305e4775620f1"
-A1 = "e33724f68247562a11408b4a35d5f491be870e45"
+A0 = "f86072d2d6d284e7a83fe0fb0b9820d31c128dba"
+A1 = "4dbffe5a13b091139ca1cc20ab2364e9ee82e1b9"
 ENGINES = {"original": A0, "hardening": A1, "fixed": None, "adaptive": None}
 
 

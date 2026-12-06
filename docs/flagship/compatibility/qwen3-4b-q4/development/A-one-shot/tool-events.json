@@ -1,0 +1,32 @@
+[
+  {
+    "kind": "tool_requested",
+    "data": {
+      "arg": "src/_pytest/nodes.py",
+      "old": "        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)",
+      "new": "        if isinstance(marker, MarkDecorator):\n            marker_ = marker\n        elif isinstance(marker, str):\n            marker_ = getattr(MARK_GEN, marker)\n        else:\n            raise ValueError(\"is not a string or pytest.mark.* Marker\")\n        self.keywords[marker_.name] = marker_\n        if append:\n            self.own_markers.append(marker_.mark)\n        else:\n            self.own_markers.insert(0, marker_.mark)\n        # Ensure xfail markers are respected even when test fails\n        if marker_.name == 'xfail' and not self._is_xfail_ignored:\n            self._is_xfail_ignored = True"
+    }
+  },
+  {
+    "kind": "tool_result",
+    "data": {
+      "op": "edit",
+      "result": {
+        "public_tests": {
+          "exit_code": 0,
+          "counts": {
+            "tests": 104,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "failures": [],
+          "output": "........................................................................ [ 69%]\n................................                                         [100%]\n=============================== warnings summary ===============================\nsrc/_pytest/junitxml.py:446\n  /tmp/repository/src/_pytest/junitxml.py:446: PytestDeprecationWarning: The 'junit_family' default value will change to 'xunit2' in pytest 6.0. See:\n    https://docs.pytest.org/en/stable/deprecations.html#junit-family-default-value-change-to-xunit2\n  for more information.\n    _issue_warning_captured(deprecated.JUNIT_XML_DEFAULT_FAMILY, config.hook, 2)\n\ntesting/test_assertion.py::test_assert_tuple_warning\ntesting/test_assertion.py::test_assert_tuple_warning\n  /tmp/repository/src/_pytest/compat.py:340: PytestDeprecationWarning: The TerminalReporter.writer attribute is deprecated, use TerminalReporter._tw instead at your own risk.\n  See https://docs.pytest.org/en/stable/deprecations.html#terminalreporter-writer for more information.\n    return getattr(object, name, default)\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n--------------------- generated xml file: /tmp/pytest.xml ----------------------\n104 passed, 3 warnings in 5.84s\n",
+          "duration_ms": 7083,
+          "error": null,
+          "reproduction_outcome": null
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,108 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "707c1d8ee34a2fbaeb6168ccbaa9ce504e0534fa78d2a696b00859f44b8c65ca"
+    },
+    "input_preflight_tokens": 2817,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "length",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": [\n    \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n   "
+          }
+        }
+      ],
+      "created": 1796559855,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2048,
+        "prompt_tokens": 2817,
+        "total_tokens": 4865,
+        "prompt_tokens_details": {
+          "cached_tokens": 3
+        }
+      },
+      "id": "chatcmpl-6aJIGmxhhVq0OPFATCwgbUdKPQURw6EH",
+      "timings": {
+        "cache_n": 3,
+        "prompt_n": 2814,
+        "prompt_ms": 446.665,
+        "prompt_per_token_ms": 0.15872956645344705,
+        "prompt_per_second": 6300.0235075504015,
+        "predicted_n": 2048,
+        "predicted_ms": 12292.066,
+        "predicted_per_token_ms": 6.004917440156326,
+        "predicted_per_second": 166.53018296517445
+      }
+    },
+    "elapsed_s": 13.924,
+    "charged_tokens": 4865
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "c53abb7b3b5a2fb9c22de1dfebcfcdacad3129a577ff14f63dcb525630a791a2"
+    },
+    "input_preflight_tokens": 4929,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "length",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": [\n    \"pytest 6: Dynamically adding xfail marker in test no longer ignores failure\"\n  ],\n  \"reads\": [\n    {\n      \"name\": \"list\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n      \"name\": \"read\",\n      \"argument\": \"pytest\",\n      \"start_line\": 1,\n      \"offset\": 0\n    },\n    {\n"
+          }
+        }
+      ],
+      "created": 1796559868,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2048,
+        "prompt_tokens": 4929,
+        "total_tokens": 6977,
+        "prompt_tokens_details": {
+          "cached_tokens": 2817
+        }
+      },
+      "id": "chatcmpl-drugpSkMFwAMv00iGzbrFECeMaP0jahW",
+      "timings": {
+        "cache_n": 2817,
+        "prompt_n": 2112,
+        "prompt_ms": 232.887,
+        "prompt_per_token_ms": 0.11026846590909091,
+        "prompt_per_second": 9068.775844078888,
+        "predicted_n": 2048,
+        "predicted_ms": 12830.702,
+        "predicted_per_token_ms": 6.268051783097215,
+        "predicted_per_second": 159.5392052593849
+      }
+    },
+    "elapsed_s": 14.183,
+    "charged_tokens": 6977
+  }
+]

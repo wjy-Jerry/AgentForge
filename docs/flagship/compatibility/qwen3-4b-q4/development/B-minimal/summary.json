@@ -1,0 +1,16 @@
+{
+  "dataset_revision": "b0dde1093fe417d83b7184254edf8199c1f0dff5",
+  "dataset_sha256": "e1aedeb3fbe669b3e11df808f0b8d0f495781da28555165700cfcecc3b861563",
+  "scorer": "swebench==4.1.0",
+  "mode": "candidate",
+  "arm": "B-minimal",
+  "task_ids": [
+    "pytest-dev__pytest-7490"
+  ],
+  "completed_ids": [
+    "pytest-dev__pytest-7490"
+  ],
+  "resolved_ids": [],
+  "empty_patch_ids": [],
+  "resolved_rate": 0.0
+}

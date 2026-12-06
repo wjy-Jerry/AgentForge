@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="3.715" timestamp="2026-12-06T14:33:03.947943+08:00" hostname="wjy"><testcase classname="tests.test_industry_mcp" name="test_retrievalforge_stdio_interop" time="3.662" /></testsuite></testsuites>

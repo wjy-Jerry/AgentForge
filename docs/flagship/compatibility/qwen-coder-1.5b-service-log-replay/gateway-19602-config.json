@@ -1,0 +1,16 @@
+{
+  "models": {
+    "qwen-local": {
+      "revision": "qwen-coder-1.5b-service-log-replay/cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+      "concurrency": 4,
+      "queue": 16,
+      "max_output": 512,
+      "endpoints": [
+        {
+          "base_url": "http://127.0.0.1:19600",
+          "model": "qwen-local"
+        }
+      ]
+    }
+  }
+}

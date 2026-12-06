@@ -1,0 +1,161 @@
+[
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "e7180de847d9ff7781e51324a2466a033698b0c5131dee5eb24014d6c41240ce"
+    },
+    "input_preflight_tokens": 2525,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": \"The test no longer ignores failures when dynamically adding an xfail marker in pytest 6.0.0rc0.\",\n  \"goal\": \"Modify the test to dynamically add an xfail marker and ensure it still ignores failures.\",\n  \"files\": [\n    \"src/_pytest/nodes.py\",\n    \"testing/python/fixtures.py\"\n  ],\n  \"read_tool\": \"read\",\n  \"read_arg\": \"src/_pytest/nodes.py\"\n}"
+          }
+        }
+      ],
+      "created": 1796560102,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 103,
+        "prompt_tokens": 2525,
+        "total_tokens": 2628,
+        "prompt_tokens_details": {
+          "cached_tokens": 3
+        }
+      },
+      "id": "chatcmpl-kVHQKW9ztZN7ZdlwVNsIujWAsMcY6pZ9",
+      "timings": {
+        "cache_n": 3,
+        "prompt_n": 2522,
+        "prompt_ms": 469.231,
+        "prompt_per_token_ms": 0.18605511498810468,
+        "prompt_per_second": 5374.751455040268,
+        "predicted_n": 103,
+        "predicted_ms": 595.007,
+        "predicted_per_token_ms": 5.833401960784313,
+        "predicted_per_second": 171.4265546455756
+      }
+    },
+    "elapsed_s": 1.255,
+    "charged_tokens": 2628
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "5e8a66cf8b42a77e882cea0b94831160090b30df67eea4e61aef90fbe4abce79"
+    },
+    "input_preflight_tokens": 2612,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": \"The xfail marker in pytest 6.0.0rc0 no longer ignores failures.\",\n  \"goal\": \"Add a dynamic xfail marker to a test in pytest 6.0.0rc0.\",\n  \"files\": [\"src/_pytest/nodes.py\", \"testing/python/fixtures.py\"],\n  \"read_tool\": \"read\",\n  \"read_arg\": \"src/_pytest/nodes.py\"\n}"
+          }
+        }
+      ],
+      "created": 1796560103,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 96,
+        "prompt_tokens": 2612,
+        "total_tokens": 2708,
+        "prompt_tokens_details": {
+          "cached_tokens": 1285
+        }
+      },
+      "id": "chatcmpl-Hob4XRJ204s0vxghrotK3vcCeowXZD09",
+      "timings": {
+        "cache_n": 1285,
+        "prompt_n": 1327,
+        "prompt_ms": 132.024,
+        "prompt_per_token_ms": 0.09949058025621703,
+        "prompt_per_second": 10051.20281161001,
+        "predicted_n": 96,
+        "predicted_ms": 553.473,
+        "predicted_per_token_ms": 5.826031578947368,
+        "predicted_per_second": 171.6434225337099
+      }
+    },
+    "elapsed_s": 0.821,
+    "charged_tokens": 2708
+  },
+  {
+    "request": {
+      "model": "qwen-local",
+      "max_tokens": 2048,
+      "response_format": {
+        "type": "json_object"
+      },
+      "temperature": 0,
+      "seed": 27,
+      "message_content_sha256": "975fd1ffcd64d7a98e8430a458d92165aca6f40a00e14af6788fd319f291f2ed"
+    },
+    "input_preflight_tokens": 2644,
+    "dispatched": true,
+    "status": 200,
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"acceptance\": \"The xfail marker in pytest 6.0.0rc0 no longer ignores failures.\",\n  \"goal\": \"Implement a function to dynamically add an xfail marker to a test request object in pytest 6.0.0rc0.\",\n  \"files\": [\"src/_pytest/nodes.py\", \"testing/python/fixtures.py\"],\n  \"read_tool\": \"read\",\n  \"read_arg\": \"src/_pytest/nodes.py\"\n}"
+          }
+        }
+      ],
+      "created": 1796560104,
+      "model": "qwen-local",
+      "system_fingerprint": "b13004-a105b1924",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 102,
+        "prompt_tokens": 2644,
+        "total_tokens": 2746,
+        "prompt_tokens_details": {
+          "cached_tokens": 1641
+        }
+      },
+      "id": "chatcmpl-W9rLqWmpD9uOYy52nQtyipPenAHdvIbv",
+      "timings": {
+        "cache_n": 1641,
+        "prompt_n": 1003,
+        "prompt_ms": 99.149,
+        "prompt_per_token_ms": 0.09885244267198405,
+        "prompt_per_second": 10116.087908097912,
+        "predicted_n": 102,
+        "predicted_ms": 588.274,
+        "predicted_per_token_ms": 5.82449504950495,
+        "predicted_per_second": 171.68870288335026
+      }
+    },
+    "elapsed_s": 0.812,
+    "charged_tokens": 2746
+  }
+]

@@ -66,3 +66,21 @@ def test_duplicate_or_outside_predictions_fail_before_creating_scoring_workspace
     with pytest.raises(ValueError, match="outside the fixed manifest"):
         grade(arrow, manifest, [instance], output, predictions=predictions)
     assert not output.exists()
+
+
+def test_empty_control_requires_official_empty_classification(locked_dataset, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    arrow, manifest = locked_dataset
+    instance = manifest["tasks"][0]["instance_id"]
+    def scorer(command, *, cwd, **kwargs):
+        assert command[command.index("--predictions_path") + 1] == "predictions.jsonl"
+        assert json.loads((cwd / "predictions.jsonl").read_text())["model_patch"] == ""
+        receipt = {"empty_patch_ids": [instance], "completed_ids": [], "resolved_ids": []}
+        (cwd / "empty-control.agentforge-lite.json").write_text(json.dumps(receipt))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("evaluation.swe_lite_score.subprocess.run", scorer)
+    result = grade(arrow, manifest, [instance], tmp_path / "empty", empty_control=True)
+    assert result["empty_patch_ids"] == [instance]
+    assert result["resolved_rate"] == 0

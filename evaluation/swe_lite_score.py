@@ -33,7 +33,9 @@ def load_scoring_rows(arrow, manifest):
     return rows
 
 
-def grade(arrow, manifest, ids, output, *, predictions=None):
+def grade(arrow, manifest, ids, output, *, predictions=None, empty_control=False):
+    if empty_control and predictions is not None:
+        raise ValueError("The empty control generates its own predictions")
     if not ids or len(ids) != len(set(ids)):
         raise ValueError("Provide distinct task IDs")
     tasks = [task for task in manifest["tasks"] if task["instance_id"] in ids]
@@ -46,7 +48,13 @@ def grade(arrow, manifest, ids, output, *, predictions=None):
     root = str(Path(__file__).resolve().parents[1])
     envi["PYTHONPATH"] = os.pathsep.join(filter(None, [root, envi.get("PYTHONPATH", "")]))
 
-    if predictions is None:
+    if empty_control:
+        mode, label = "predictions.jsonl", "empty-control"
+        normalized = [
+            {"instance_id": task_id, "model_name_or_path": label, "model_patch": ""}
+            for task_id in ids
+        ]
+    elif predictions is None:
         mode, label = "gold", "gold"
         normalized = []
     else:
@@ -67,7 +75,7 @@ def grade(arrow, manifest, ids, output, *, predictions=None):
     scoring_rows = [row for row in rows if row["instance_id"] in ids]
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     (output / "scoring.json").write_text(json.dumps(scoring_rows), encoding="ascii")
-    if predictions is not None:
+    if normalized:
         (output / mode).write_text(
             "".join(json.dumps(row) + "\n" for row in normalized), encoding="utf-8"
         )
@@ -87,17 +95,21 @@ def grade(arrow, manifest, ids, output, *, predictions=None):
     completed = set(report["completed_ids"])
     if not resolved <= completed <= set(ids):
         raise RuntimeError("Official grader reported task IDs outside the expected outcome")
-    if predictions is None and resolved != set(ids):
+    empty = set(report["empty_patch_ids"])
+    if empty_control and (resolved or completed or empty != set(ids)):
+        raise RuntimeError("The official grader did not classify every empty prediction as empty")
+    if predictions is None and not empty_control and resolved != set(ids):
         raise RuntimeError("Gold control did not resolve every selected task")
     return {
         "dataset_revision": manifest["revision"],
         "dataset_sha256": manifest["source_arrow_sha256"],
         "scorer": "swebench==4.1.0",
-        "mode": "candidate" if predictions is not None else "gold_control",
+        "mode": "empty_control" if empty_control else "candidate" if predictions is not None else "gold_control",
         "arm": label,
         "task_ids": ids,
         "completed_ids": sorted(completed),
         "resolved_ids": sorted(resolved),
+        "empty_patch_ids": sorted(empty),
         "resolved_rate": len(resolved) / len(ids),
     }
 
@@ -110,10 +122,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--gold", action="store_true")
+    inputs.add_argument("--empty-control", action="store_true")
     inputs.add_argument("--predictions", type=Path)
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    summary = grade(args.arrow, manifest, args.ids, args.output, predictions=args.predictions)
+    summary = grade(args.arrow, manifest, args.ids, args.output,
+                    predictions=args.predictions, empty_control=args.empty_control)
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary))
 

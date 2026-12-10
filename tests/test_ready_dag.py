@@ -10,6 +10,44 @@ from harness.runtime_store import SQLiteCheckpointStore
 
 
 class ReadyDAGTests(unittest.TestCase):
+    def test_failed_write_cannot_be_reclassified_after_its_side_effect(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as work:
+            store = SQLiteCheckpointStore(Path(work))
+            effect = Path(work) / 'committed'
+
+            def write(_):
+                effect.write_text('applied')
+                raise RuntimeError('acknowledgement failed')
+
+            tasks = [Task('publish', '1', write, writes=('committed',))]
+            failed = run_checkpointed(tasks, store=store, run_id='run')
+            assert failed['publish'].failure == 'RuntimeError'
+            assert store.load('run')['results']['publish']['failure'] == 'write_outcome_unknown'
+            for replacement in ([], [Task('publish', '2', lambda _: 'read')]):
+                with self.assertRaisesRegex(ValueError, 'requires reconciliation'):
+                    run_checkpointed(replacement, store=store, run_id='run')
+            assert run_checkpointed(tasks, store=store, run_id='other')['publish'].failure == 'RuntimeError'
+            assert effect.read_text() == 'applied'
+
+    def test_legacy_write_journal_keeps_the_last_failed_write_intent(self):
+        import tempfile
+        from dataclasses import asdict
+        from harness.dag import TaskResult
+
+        with tempfile.TemporaryDirectory() as work:
+            store = SQLiteCheckpointStore(Path(work))
+            state = {'results': {'task': asdict(TaskResult('legacy', 'failed', attempts=1, failure='OSError'))}}
+            store.save('legacy', state, [('dag_write_intent', {'task': 'task', 'status': 'failed'}),
+                                         ('dag_outcome', {'task': 'task', 'status': 'failed'})])
+            with self.assertRaisesRegex(ValueError, 'requires reconciliation'):
+                run_checkpointed([], store=store, run_id='legacy')
+            store.save('read', state, [('dag_write_intent', {'task': 'task', 'status': 'failed'}),
+                                       ('dag_outcome', {'task': 'task', 'status': 'completed'}),
+                                       ('dag_outcome', {'task': 'task', 'status': 'failed'})])
+            assert run_checkpointed([], store=store, run_id='read') == {}
+
     def test_chain_can_progress_while_unrelated_root_is_running(self):
         child_finished = Event()
         tasks = [Task('slow', '1', lambda _: child_finished.wait(2)),

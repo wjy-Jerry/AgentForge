@@ -8,6 +8,27 @@ from harness import repository_sandbox as sandbox
 from harness.repository_reproduction import Reproduction, render_reproduction
 
 
+def test_explicit_runtime_is_required_before_running_and_never_falls_back(tmp_path, monkeypatch):
+    runner = sandbox.RepositoryDocker(runtime="runsc")
+    identities = {"runc": {}}
+    observed = []
+
+    def docker(command, **kwargs):
+        observed.append(command[1])
+        output = json.dumps(identities) if command[1] == "info" else "sha256:" + "a" * 64
+        return subprocess.CompletedProcess(command, 0, output, "")
+
+    monkeypatch.setattr(subprocess, "run", docker)
+    with pytest.raises(RuntimeError, match="runsc is unavailable"):
+        runner.probe()
+    assert observed == ["info"]
+    identities["runsc"] = {}
+    identity = runner.probe()
+    command = runner._command("isolated-task", tmp_path, None, None, identity)
+    assert command[command.index("--runtime") + 1] == "runsc"
+    assert runner.probe() == identity and observed == ["info", "info", "image"]
+
+
 def test_test_payload_is_fixed_read_only_and_has_no_provider_key(tmp_path, monkeypatch):
     candidate = tmp_path / "candidate"
     candidate.mkdir()

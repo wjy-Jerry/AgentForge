@@ -1,5 +1,8 @@
 # AgentForge
 
+The local deep-harness branch documents its repository execution, runtime selection,
+checkpoint recovery and SWE-bench evidence in [Architecture and verification](docs/deep-harness.md).
+
 AgentForge is a Python coding agent and execution harness for producing reviewable repository patches from issue descriptions and pinned Git revisions. It records what the model read and attempted, checks changes against explicit write boundaries, and tests candidates in a separate execution environment.
 
 **Status.** Engineering release candidate under MIT. The model comparison covers one frozen development task. Two generated patches reached the official SWE-bench 4.1.0 scorer and neither resolved the task.

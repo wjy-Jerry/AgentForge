@@ -12,15 +12,17 @@ def render(report):
     if 'cells' in report:
         status = 'Planned wave. No live measurements in this receipt.'
         arms = sorted({row['arm'] for row in report['cells']})
-        rows = [(arm, 'Planned', None, None, None, None, None, None, None) for arm in arms]
+        rows = [(arm, 'Planned', *(None,) * 10) for arm in arms]
     else:
         status = 'Official grade and first-attempt inference metrics for the paired wave.'
         rows = [(arm, f"{row['resolved']}/{row['denominator']}", row['p50_ms'], row['p95_ms'],
                  row['token_usage']['input_tokens'], row['token_usage']['output_tokens'],
-                 row['cost_per_resolved_usd'], row['tool_calls_observed'], json.dumps(row['failures'], sort_keys=True))
+                 row.get('estimated_cost_usd'), row['cost_per_resolved_usd'], row.get('model_calls_observed'),
+                 row['tool_calls_observed'], json.dumps(row['outcomes'], sort_keys=True) if 'outcomes' in row else None,
+                 json.dumps(row['failures'], sort_keys=True))
                 for arm, row in sorted(report.items())]
     headers = ('Arm', 'Resolved', 'P50 ms', 'P95 ms', 'Input tokens', 'Output tokens',
-               'USD per resolved', 'Tool calls', 'Failure classes')
+               'Estimated USD', 'USD per resolved', 'Model calls', 'Tool calls', 'Outcomes', 'Failure classes')
     head = ''.join(f'<th scope="col">{value(cell)}</th>' for cell in headers)
     table = ''.join('<tr>'+''.join(f'<td>{value(cell)}</td>' for cell in row)+'</tr>' for row in rows)
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><title>Agent evaluation</title>'

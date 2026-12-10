@@ -138,7 +138,7 @@ class ProviderLedger:
             raise
         return record, request, ticket
 
-    def invoke(self, method, **kwargs):
+    def invoke(self, method, *, span=None, **kwargs):
         for retry in range(self.retries + 1):
             started = time.perf_counter()
             if self.deadline is not None:
@@ -189,6 +189,16 @@ class ProviderLedger:
                     raise
             finally:
                 record["duration_ms"] = round((time.perf_counter() - started) * 1000)
+                if span is not None:
+                    for source, target in (('model', 'gen_ai.request.model'),
+                                           ('response_model', 'gen_ai.response.model'),
+                                           ('input_tokens', 'gen_ai.usage.input_tokens'),
+                                           ('output_tokens', 'gen_ai.usage.output_tokens'),
+                                           ('cached_input_tokens', 'gen_ai.usage.cache_read.input_tokens'),
+                                           ('estimated_cost_usd', 'agentforge.estimated_cost_usd')):
+                        if (value := record.get(source)) is not None:
+                            span.set_attribute(target, value)
+                    span.set_attribute('agentforge.model_attempt', record['ordinal'])
                 if ticket is not None:
                     self.global_budget.finish(ticket, record, call_error)
                 self.emit("model_call", record.copy())
@@ -232,14 +242,7 @@ class MeteredAdapter(OpenAIAdapter):
 
     def _request(self, method, **kwargs):
         with observe('agentforge.gateway.request') as span:
-            reply = self.ledger.invoke(method, **kwargs)
-            if span is not None and self.ledger.calls:
-                record = self.ledger.calls[-1]
-                for source, target in (('input_tokens', 'gen_ai.usage.input_tokens'),
-                                       ('output_tokens', 'gen_ai.usage.output_tokens')):
-                    if type(record.get(source)) is int:
-                        span.set_attribute(target, record[source])
-            return reply
+            return self.ledger.invoke(method, span=span, **kwargs)
 
     def native_function_model(self, model: str, *, multiple_tools=False):
         """Use the existing provider ledger for non-streaming native function turns."""

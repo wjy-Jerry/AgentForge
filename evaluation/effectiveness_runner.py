@@ -96,7 +96,7 @@ def load_frozen_tokenizer(path):
     return lambda text: len(tokenizer.encode(text, add_special_tokens=False).ids)
 
 
-def live_generator(study, profiles, output, image, *, tokenizer=None):
+def live_generator(study, profiles, output, image, *, tokenizer=None, runtime=None):
     from app.config import get_settings
     from evaluation.phase6_budget import ProviderBudget
     from harness.repository_profiles import Profile, RepositoryRunRequest
@@ -114,8 +114,10 @@ def live_generator(study, profiles, output, image, *, tokenizer=None):
         encoder = load_frozen_tokenizer(tokenizer)
         study['tokenizer_sha256'] = FROZEN_TOKENIZER_SHA256
     private_shm = image == FROZEN_RUNNER
-    backend = RepositoryDocker(image=image, private_shm=private_shm)
+    backend = RepositoryDocker(image=image, private_shm=private_shm, runtime=runtime)
     study['runner_image_id'] = backend.probe()
+    if runtime is not None:
+        study['runner_runtime'] = runtime
     if private_shm:
         study['sandbox_private_shm_bytes'] = 16 * 1024**2
     study['model'] = roles[0]
@@ -158,7 +160,8 @@ def live_generator(study, profiles, output, image, *, tokenizer=None):
             (binding | {'mode': cell['retrieval']} if binding else None), 'retrieval_rounds': cell['retrieval_rounds'],
             'skills_mode': 'selected' if cell['skills'] else 'off', 'repair_limit': 2 if cell['repair'] else 0,
             'model_call_limit': cell['model_calls'], 'model_token_limit': cell['tokens'],
-            'tool_call_limit': cell['tool_calls'], 'wall_time_seconds': cell['seconds']})
+            'tool_call_limit': cell['tool_calls'], 'wall_time_seconds': cell['seconds'],
+            'container_runtime': runtime})
         event_counts = Counter()
 
         def emit(kind, data):
@@ -199,7 +202,11 @@ def analyze(study, attempts, reports, reference='D'):
         ids = {cell['task_id'] for cell in cells if cell['arm'] == arm}
         resolved = set(grade['resolved_ids'])
         errors = set(grade.get('error_ids', []))
-        if (resolved | errors) - ids or resolved & errors or ids != {cell['task_id'] for cell in cells if cell['arm'] == reference}:
+        completed = set(grade.get('completed_ids', resolved))
+        if (set(grade.get('task_ids', ids)) != ids or grade.get('arm', arm) != arm
+                or grade.get('dataset_revision', study['dataset_revision']) != study['dataset_revision']
+                or not resolved <= completed or (completed | errors) - ids or resolved & errors
+                or ids != {cell['task_id'] for cell in cells if cell['arm'] == reference}):
             raise ValueError('Official receipt does not match the frozen paired wave')
         if any(first.get((task, arm), {}).get('status') != 'succeeded' for task in resolved):
             raise ValueError('Resolved IDs must correspond to successful first-attempt predictions')
@@ -208,15 +215,26 @@ def analyze(study, attempts, reports, reference='D'):
         usages = [row.get('model_usage') or {} for row in rows]
         costs = [usage.get('estimated_cost_usd') for usage in usages]
         cost = sum(map(Decimal, costs)) if len(costs) == len(ids) and all(value is not None for value in costs) else None
+        submitted = {task for task in ids if first.get((task, arm), {}).get('status') == 'succeeded'}
+        outcomes = {
+            'resolved': len(resolved),
+            'graded_unresolved': len((completed & submitted) - resolved - errors),
+            'grader_error': len(errors & submitted),
+            'grader_incomplete': len(submitted - completed - errors),
+            'no_prediction': len(ids - submitted),
+        }
         deltas = [int(task in resolved)-int(task in reports[reference]['resolved_ids']) for task in sorted(ids)]
         rng = random.Random(64193)
         samples = sorted(sum(rng.choices(deltas, k=len(deltas)))/len(deltas) for _ in range(2000))
         results[arm] = {'denominator': len(ids), 'resolved': len(resolved), 'resolved_rate': len(resolved)/len(ids),
                         'grader_errors': len(errors), 'observed_attempts': len(rows),
+                        'outcomes': outcomes,
                         'failures': dict(Counter(row.get('reason') or 'unknown' for row in rows if not row.get('completed'))),
                         'p50_ms': latencies[math.ceil(.5*len(latencies))-1] if latencies else None,
                         'p95_ms': latencies[math.ceil(.95*len(latencies))-1] if latencies else None,
                         'tool_calls_observed': sum(row.get('tool_calls') or 0 for row in rows),
+                        'model_calls_observed': sum(usage.get('calls') or 0 for usage in usages),
+                        'estimated_cost_usd': str(cost) if cost is not None else None,
                         'token_usage': {field: sum(usage[field] for usage in usages)
                                         if len(usages) == len(ids) and all(usage.get(field) is not None for usage in usages)
                                         else None for field in ('input_tokens', 'output_tokens')},
@@ -236,6 +254,7 @@ def main():
     cli.add_argument('--profiles', type=Path)
     cli.add_argument('--tokenizer', type=Path, help='Pinned local tokenizer JSON for the frozen school model')
     cli.add_argument('--image', default='agent-harness-runner:local')
+    cli.add_argument('--runtime', choices=('runc', 'runsc'), help='Require a configured Docker runtime')
     cli.add_argument('--execute-authorized', action='store_true')
     cli.add_argument('--retry', action='store_true')
     cli.add_argument('--receipts', type=Path, help='Official scorer JSON directory by arm')
@@ -260,7 +279,8 @@ def main():
     output = args.output.resolve()
     blob = args.profiles.read_bytes()
     planned['profiles_sha256'] = digest(blob)
-    generator = live_generator(planned, json.loads(blob), output, args.image, tokenizer=args.tokenizer)
+    generator = live_generator(planned, json.loads(blob), output, args.image,
+                               tokenizer=args.tokenizer, runtime=args.runtime)
     execute(planned, tasks, output, generator, retry=args.retry)
 
 

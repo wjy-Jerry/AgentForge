@@ -160,11 +160,15 @@ def _snapshot(path: Path) -> Path:
 class RepositoryDocker:
     """Validate Python projects with pytest in a fresh, offline container."""
 
-    def __init__(self, executable="docker", image="agent-harness-runner:local", cancelled=None, *, private_shm=False):
+    def __init__(self, executable="docker", image="agent-harness-runner:local", cancelled=None, *,
+                 private_shm=False, runtime=None):
+        if runtime not in {None, "runc", "runsc"}:
+            raise ValueError("Repository validation requires an approved container runtime.")
         self.executable = executable
         self.image = image
         self.cancelled = cancelled
         self.private_shm = private_shm
+        self.runtime = runtime
         self._image_id: str | None = None
 
     def _env(self):
@@ -178,10 +182,25 @@ class RepositoryDocker:
 
     def probe(self, timeout: float = 10.0) -> str:
         if self._image_id is None:
+            deadline = monotonic() + timeout
             try:
+                if self.runtime is not None:
+                    runtime_info = subprocess.run(
+                        [self.executable, "info", "--format", "{{json .Runtimes}}"],
+                        env=self._env(), capture_output=True, text=True, timeout=timeout,
+                    )
+                    try:
+                        registered = json.loads(runtime_info.stdout) if not runtime_info.returncode else None
+                    except json.JSONDecodeError:
+                        registered = None
+                    if not isinstance(registered, dict) or self.runtime not in registered:
+                        raise RuntimeError(f"Configured Docker runtime {self.runtime} is unavailable.")
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise RuntimeError("Docker inspection timed out.")
                 outcome = subprocess.run(
                     [self.executable, "image", "inspect", "--format", "{{.Id}}", self.image],
-                    env=self._env(), capture_output=True, text=True, timeout=timeout,
+                    env=self._env(), capture_output=True, text=True, timeout=remaining,
                 )
             except FileNotFoundError as exc:
                 raise RuntimeError("Docker CLI unavailable.") from exc
@@ -210,8 +229,9 @@ class RepositoryDocker:
             mounts.extend(["--mount", f"type=bind,source={reproduction},target=/verification/reproduction.py,readonly"])
         mode = "reproduction" if reproduction is not None else "hidden" if hidden is not None else "public"
         private_shm = ["--tmpfs", "/dev/shm:rw,nosuid,nodev,noexec,size=16m,mode=1777"] if self.private_shm else []
+        runtime = ["--runtime", self.runtime] if self.runtime is not None else []
         return [
-            self.executable, "run", "--rm", "--init", "--name", name, "--pull", "never",
+            self.executable, "run", "--rm", "--init", "--name", name, "--pull", "never", *runtime,
             "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--ipc", "none", "--label", "org.agent-harness.execution=repository", "--stop-timeout", "2",
             "--log-driver", "local", "--log-opt", "max-size=1m", "--log-opt", "max-file=1",

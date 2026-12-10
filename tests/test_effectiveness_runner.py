@@ -44,6 +44,17 @@ def test_blinded_wave_cache_and_official_paired_denominator(tmp_path):
                      {'A': {'resolved_ids': []}, 'D': {'resolved_ids': [task]}})
     assert result['A']['denominator'] == 1 and result['A']['paired_delta'] == -1
     assert result['D']['cost_per_resolved_usd'] is None
+    assert result['A']['outcomes']['no_prediction'] == 1
+    assert result['D']['outcomes']['resolved'] == 1
+    attempts = ExperimentStore(tmp_path, study).rows()
+    reports = {'A': {'resolved_ids': []},
+               'D': {'resolved_ids': [], 'completed_ids': [task], 'task_ids': [task]}}
+    assert analyze(study, attempts, reports)['D']['outcomes']['graded_unresolved'] == 1
+    reports['D']['completed_ids'] = []
+    assert analyze(study, attempts, reports)['D']['outcomes']['grader_incomplete'] == 1
+    reports['D']['dataset_revision'] = 'incorrect-revision'
+    with pytest.raises(ValueError, match='frozen paired wave'):
+        analyze(study, attempts, reports)
 
 
 def test_interruption_recovery_requires_explicit_retry(tmp_path):

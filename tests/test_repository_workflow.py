@@ -228,6 +228,35 @@ def test_collection_regression_is_repairable_with_public_diagnostics(target, tmp
     assert "ImportError: example diagnostic" in json.dumps(model.feedback[1])
 
 
+@pytest.mark.parametrize("frame,reason", [
+    ("/tmp/repository/pkg/helpers.py", "candidate_internal_regression"),
+    ("/usr/local/lib/pytest/runner.py", "verification_infrastructure"),
+])
+def test_internal_error_requires_a_changed_source_frame(target, tmp_path, frame, reason):
+    _, profile = target
+    model = ScriptedModel()
+
+    class InternalErrorTests(ScriptedTests):
+        def test(self, candidate, *, selector, hidden, timeout):
+            if not hidden and "return 3" in (candidate / "pkg/helpers.py").read_text():
+                return RepositoryTestResult(
+                    3, {"tests": 1, "failures": 0, "errors": 1, "skipped": 0},
+                    ("pytest::internal",), f'INTERNALERROR> File "{frame}", line 2, in value',
+                )
+            return super().test(candidate, selector=selector, hidden=hidden, timeout=timeout)
+
+    events = []
+    result = run_repository(RepositoryRunRequest(task="internal-error", engine="adaptive"), profile, tmp_path / "run",
+                            lambda kind, data: events.append((kind, data)), model=model,
+                            backend=InternalErrorTests())
+    if reason == "candidate_internal_regression":
+        assert result["waiting_approval"] and result["repairs"] == 1
+        assert reason in json.dumps(model.feedback[1])
+    else:
+        assert result["reason"] == reason and model.plans == 1
+    assert not (tmp_path / "run" / "change.patch").exists()
+
+
 def test_out_of_plan_edits_are_rejected_before_atomic_same_step_retry(target, tmp_path):
     _, profile = target
     events = []

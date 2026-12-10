@@ -47,6 +47,7 @@ class Profile(BaseModel):
     allow_model: bool = False
     wall_time_seconds: int = Field(default=180, ge=10, le=900)
     test_timeout: int = Field(default=45, ge=3, le=180)
+    container_runtime: Literal["runc", "runsc"] | None = None
     model_call_limit: int = Field(default=8, ge=2, le=22)
     model_token_limit: int = Field(default=30000, ge=512, le=100000)
     context_token_limit: int = Field(default=11000, ge=512, le=48000)
@@ -72,6 +73,8 @@ class Profile(BaseModel):
 
     def revision(self) -> str:
         exclude = set()
+        if self.container_runtime is None:
+            exclude.add("container_runtime")
         if self.workflow_backend == 'langgraph':
             exclude.add('workflow_backend')
         if self.retrievalforge is None:

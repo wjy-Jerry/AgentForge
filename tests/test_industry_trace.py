@@ -1,5 +1,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event, Thread
+from types import SimpleNamespace
 
 import pytest
 
@@ -68,3 +70,44 @@ def test_replay_fails_closed_for_a_changed_request():
     result = compare([(1, 'run_completed', {'status': 'succeeded'})],
                      [(1, 'run_completed', {'status': 'failed', 'reason': 'deadline'})])
     assert result['new_failure_classes'] == ['deadline']
+
+
+def test_concurrent_gateway_spans_use_their_own_model_usage():
+    pytest.importorskip('opentelemetry.sdk.trace')
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from app.config import Settings
+    from harness.model_gateway import MeteredAdapter
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    trace = Trace(provider)
+    adapter = MeteredAdapter(Settings(openai_api_key='local-test'), 2, lambda *_: None)
+    first_started, second_finished = Event(), Event()
+
+    def invoke(model, tokens):
+        with trace.span('parallel-model'):
+            def send(**_):
+                if model == 'first':
+                    first_started.set()
+                    assert second_finished.wait(5)
+                return SimpleNamespace(model=model, usage=SimpleNamespace(prompt_tokens=tokens, completion_tokens=1))
+
+            adapter._request(send, model=model)
+            if model == 'second':
+                second_finished.set()
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(invoke, 'first', 11)
+            assert first_started.wait(5)
+            second = pool.submit(invoke, 'second', 22)
+            second.result(timeout=5)
+            first.result(timeout=5)
+        gateway = [span for span in exporter.get_finished_spans() if span.name == 'agentforge.gateway.request']
+        assert {span.attributes['gen_ai.request.model']: span.attributes['gen_ai.usage.input_tokens']
+                for span in gateway} == {'first': 11, 'second': 22}
+    finally:
+        provider.shutdown()

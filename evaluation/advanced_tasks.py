@@ -81,7 +81,8 @@ def preflight(tasks, backend, workspace):
     for task in tasks.values():
         profile = task.profile
         with TemporaryDirectory(dir=workspace) as folder:
-            snapshot = Repository(profile.source, profile.commit).snapshot(Path(folder) / "baseline")
+            snapshot = Repository(profile.source, profile.commit,
+                                  file_limit=profile.source_file_limit).snapshot(Path(folder) / "baseline")
             public = backend.test(snapshot, selector=profile.test_selector, timeout=45)
             feedback = backend.test(snapshot, hidden=task.feedback, timeout=45)
             holdout = backend.test(snapshot, hidden=task.holdout, timeout=45)

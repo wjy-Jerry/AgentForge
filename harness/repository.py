@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 from harness.structural_context import MAX_SOURCE_BYTES, StructuralIndex
 
 MAX_FILES = 800
+MAX_PROFILE_FILES = 1_200
 MAX_FILE_BYTES = 512 * 1024
 _CONFIG = frozenset({
     "pyproject.toml", "pytest.ini", "setup.cfg", "setup.py", "tox.ini", "requirements.txt",
@@ -79,11 +80,14 @@ def _is_test(path: str) -> bool:
 
 
 class Repository:
-    """Read a small local Git tree without checkout, filters, hooks or working-tree contents."""
+    """Read a bounded local Git tree without checkout, filters, hooks or working-tree contents."""
 
-    def __init__(self, source: Path, commit: str):
+    def __init__(self, source: Path, commit: str, *, file_limit: int = MAX_FILES):
         if _COMMIT.fullmatch(commit) is None:
             raise ValueError("Import requires a full lowercase SHA-1 Git commit ID")
+        if not 1 <= file_limit <= MAX_PROFILE_FILES:
+            raise ValueError("Repository source file limit is outside the supported range")
+        self.file_limit = file_limit
         self.source = Path(source).resolve(strict=True)
         dot_git = self.source / ".git"
         if dot_git.is_dir() and not _is_reparse(dot_git):
@@ -144,7 +148,7 @@ class Repository:
                     raise ValueError("Repository has a case or Unicode path collision")
             size = int(size)
             total += size
-            if len(selected) >= MAX_FILES or size > MAX_FILE_BYTES or total > MAX_SOURCE_BYTES:
+            if len(selected) >= self.file_limit or size > MAX_FILE_BYTES or total > MAX_SOURCE_BYTES:
                 raise ValueError("Repository exceeds its source import budget")
             selected.append((path, blob, size))
         result = {}

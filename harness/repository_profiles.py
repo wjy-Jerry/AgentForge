@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from harness.persistence import RunStore
+from harness.repository import MAX_FILES, MAX_PROFILE_FILES
 from harness.retrievalforge_client import RetrievalForgeBinding
 
 ProfileId = str
@@ -48,6 +49,7 @@ class Profile(BaseModel):
     wall_time_seconds: int = Field(default=180, ge=10, le=900)
     test_timeout: int = Field(default=45, ge=3, le=180)
     container_runtime: Literal["runc", "runsc"] | None = None
+    source_file_limit: int = Field(default=MAX_FILES, ge=1, le=MAX_PROFILE_FILES)
     model_call_limit: int = Field(default=8, ge=2, le=22)
     model_token_limit: int = Field(default=30000, ge=512, le=100000)
     context_token_limit: int = Field(default=11000, ge=512, le=48000)
@@ -75,6 +77,8 @@ class Profile(BaseModel):
         exclude = set()
         if self.container_runtime is None:
             exclude.add("container_runtime")
+        if self.source_file_limit == MAX_FILES:
+            exclude.add("source_file_limit")
         if self.workflow_backend == 'langgraph':
             exclude.add('workflow_backend')
         if self.retrievalforge is None:

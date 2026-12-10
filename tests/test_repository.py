@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from harness.repository import Repository, is_source_path, validate_repository_path
+from harness.repository import MAX_FILES, MAX_PROFILE_FILES, Repository, is_source_path, validate_repository_path
 
 
 def _git(root, *command, input_data=None):
@@ -81,6 +81,19 @@ def test_repository_map_and_retrieval_have_commit_and_line_provenance(imported):
         assert hit["start"] >= 1 and len(hit["digest"]) == 64
     with pytest.raises(ValueError, match="outside"):
         repo.read(".env")
+
+
+def test_source_file_limit_is_bounded_and_does_not_truncate_snapshot(imported):
+    checkout, commit = imported
+    for index in range(MAX_FILES):
+        (checkout / f"source_{index}.py").write_text("value = 1\n", encoding="utf-8")
+    larger_commit = _commit(checkout)
+    expected = MAX_FILES + len(Repository(checkout, commit).files)
+    with pytest.raises(ValueError, match="source import budget"):
+        Repository(checkout, larger_commit)
+    assert len(Repository(checkout, larger_commit, file_limit=expected).files) == expected
+    with pytest.raises(ValueError, match="outside the supported range"):
+        Repository(checkout, larger_commit, file_limit=MAX_PROFILE_FILES + 1)
 
 
 @pytest.mark.parametrize("path", [

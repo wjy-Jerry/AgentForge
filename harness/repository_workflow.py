@@ -204,7 +204,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         if provider_secret and provider_secret in text:
             raise ValueError("Sensitive provider credential detected in data.")
 
-    repo = Repository(profile.source, profile.commit)
+    repo = Repository(profile.source, profile.commit, file_limit=profile.source_file_limit)
     overview = repo.overview()
     if not state.get("snapshot"):
         target = workspace / ("snapshot-" + secrets.token_hex(8))

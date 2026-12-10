@@ -11,7 +11,9 @@ from harness.sdk import ExecutionPolicy, NativeRuntime, Tool
 
 
 def repository_agent(profile, model, runtime_dir: Path, runner, *, run_id: str, task: str):
-    repo = Repository(profile.source, profile.commit)
+    if profile.container_runtime is not None and getattr(runner, "runtime", None) != profile.container_runtime:
+        raise ValueError("Repository sandbox backend does not match the configured container runtime.")
+    repo = Repository(profile.source, profile.commit, file_limit=profile.source_file_limit)
     runtime_dir = runtime_dir.resolve()
     hidden = profile.hidden.resolve(strict=True)
     if (runtime_dir.is_relative_to(repo.source) or repo.source.is_relative_to(runtime_dir)

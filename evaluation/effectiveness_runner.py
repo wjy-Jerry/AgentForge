@@ -134,7 +134,7 @@ def live_generator(study, profiles, output, image, *, tokenizer=None, runtime=No
         if task not in profiles:
             raise ValueError(f'Missing public-only profile for {task}')
         config = profiles[task]
-        if config.keys() - {'source', 'write_roots', 'test_selector', 'retrievalforge', 'skills_root'}:
+        if config.keys() - {'source', 'write_roots', 'test_selector', 'retrievalforge', 'skills_root', 'source_file_limit'}:
             raise ValueError('A profile contains unsupported or grader-only fields')
         if Path(config['source']).resolve().is_relative_to(output) or output.is_relative_to(Path(config['source']).resolve()):
             raise ValueError('Source checkout and output must be separate')

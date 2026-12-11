@@ -193,7 +193,8 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
     regressions, public_data = check(base, profile.test_selector)
     record("reproduce", result=before_data, public_regressions=public_data,
            reproduction_sha256=sha256(raw_repro).hexdigest())
-    if not regressions.passed or before.exit_code != 1 or before.counts != {
+    assertion = re.search(r"^E\s+(?:AssertionError\b|assert\b)", before_data["output"], re.M)
+    if not regressions.passed or not assertion or before.exit_code != 1 or before.counts != {
             "tests": 1, "failures": 1, "errors": 0, "skipped": 0}:
         return "invalid_public_baseline", None
     location, symbols = locate(repository, issue, profile.write_roots,
@@ -212,6 +213,7 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
         "baseline_failure": assertion_feedback(before_data["output"]), "source_excerpts": numbered,
     }
     feedback = []
+    seen_patches = set()
     for attempt in range(1, attempts + 1):
         if deadline <= time.monotonic():
             return "timeout", None
@@ -229,6 +231,12 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
             continue
         draft = git_patch(base, changes)
         (workspace / f"attempt-{attempt}.patch").write_text(draft, encoding="utf-8", newline="\n")
+        if draft in seen_patches:
+            record("patch_rejected", attempt=attempt, reason="previously_rejected_patch")
+            feedback.append({"reason": "This diff already failed. Propose a materially different correction.",
+                             "rejected_patch": draft[:2200]})
+            continue
+        seen_patches.add(draft)
         candidate = shutil.copytree(base, workspace / f"candidate-{attempt}")
         for path, value in changes.items():
             (candidate / PurePosixPath(path)).write_bytes(value.encode("utf-8"))

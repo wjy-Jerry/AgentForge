@@ -29,7 +29,7 @@ python -m evaluation.effectiveness_runner /public/verified-manifest.json output/
 
 Run one arm at a time behind the same metered relay. Bind the model weight digest, task identity and Git commit, issue text digest, generation image, public selector, patch scope, sampling parameters, total token cap, per-response cap, model call cap, tool cap, and wall-time limit. Preserve provider usage, candidate diffs, official grading receipts, per-tool duration, and each agent's trajectory.
 
-The miniature baseline adapter runs upstream mini-SWE-agent 2.4.6 with LiteLLM 1.106.0, its default agent loop, and its SWE-bench prompt. The Docker test image must contain Bash, Git, tar, and the task's public test dependencies. The adapter imports the pinned Git tree into a disposable container with no network or host mounts. Use a versioned image ID. Keep the upstream shell actions and AgentForge's typed tools in the comparison record. Their tool counts have different units. Native shell commands can each combine several operations.
+The baseline adapter runs upstream mini-SWE-agent 2.4.6 with its default agent loop and SWE-bench prompt. Install [the baseline dependencies](../requirements-mini-swe.txt) in a separate environment. The common Docker test image must contain Bash, Git, tar, and the task's public test dependencies. The adapter imports the pinned Git tree into a disposable container with no network or host mounts. Use a versioned image ID. Keep the upstream shell actions and AgentForge's typed tools in the comparison record. Their tool counts have different units. Native shell commands can each combine several operations.
 
 ```sh
 AF_MODEL_RELAY=http://127.0.0.1:18080/v1 python -m evaluation.mini_swe_baseline \

@@ -11,8 +11,7 @@ import time
 
 from evaluation.industry_study import MATRIX, plan
 from evaluation.phase6_store import ExperimentStore, _atomic
-from evaluation.swe_lite_manifest import SECURITY_TERMS, prediction_rows
-from evaluation.swe_lite_manifest import VERIFIED
+from evaluation.swe_lite_manifest import SECURITY_TERMS, VERIFIED, prediction_rows
 
 
 # The workflow uses the same handlers under each dispatcher. D is the shared control.
@@ -133,15 +132,31 @@ def live_generator(study, profiles, output, image, *, tokenizer=None, runtime=No
                       'repository_diagnostic', 'repository_context_denied', 'repository_stopped'}
     budget = None
     normalized = {}
+    checks = {}
     for cell in study['cells']:
         task = cell['task_id']
+        if task in normalized:
+            continue
         if task not in profiles:
             raise ValueError(f'Missing public-only profile for {task}')
-        config = profiles[task]
+        config = dict(profiles[task])
+        public_check = config.pop('public_acceptance', None)
         if config.keys() - {'source', 'write_roots', 'test_selector', 'retrievalforge', 'skills_root', 'source_file_limit'}:
             raise ValueError('A profile contains unsupported or grader-only fields')
-        if Path(config['source']).resolve().is_relative_to(output) or output.is_relative_to(Path(config['source']).resolve()):
+        source = Path(config['source']).resolve()
+        if source.is_relative_to(output) or output.is_relative_to(source):
             raise ValueError('Source checkout and output must be separate')
+        if public_check is not None:
+            if not isinstance(public_check, dict) or public_check.keys() != {'path', 'sha256'}:
+                raise ValueError('Bind public acceptance to a path and SHA-256')
+            path = Path(public_check['path']).resolve(strict=True)
+            if path.is_relative_to(source) or path.is_relative_to(output) or not path.is_file() or path.suffix != '.py':
+                raise ValueError('Use a separate operator-authored Python acceptance file')
+            with path.open('rb') as file:
+                raw = file.read(24_001)
+            if not raw or len(raw) > 24_000 or digest(raw) != public_check['sha256']:
+                raise ValueError('The public acceptance file differs from its bounded SHA-256 binding')
+            checks[task] = raw.decode('utf-8')
         normalized[task] = config
 
     def generate(cell, task, run_id, store):
@@ -151,7 +166,9 @@ def live_generator(study, profiles, output, image, *, tokenizer=None, runtime=No
                                     max_tokens=study['budget']['tokens'], max_output_tokens=4096, input_encoder=encoder)
             budget.recover_interrupted()
         output.mkdir(exist_ok=True, parents=True)
-        _atomic(sentinel, 'def test_can_execute_in_container():\n    assert True\n')
+        public_check = checks.get(cell['task_id'])
+        acceptance = output / f"public-acceptance-{cell['task_id']}.py" if public_check else sentinel
+        _atomic(acceptance, public_check or 'def test_can_execute_in_container():\n    assert True\n')
         config = normalized[cell['task_id']]
         binding = config.get('retrievalforge') if cell['retrieval'] != 'fts5' else None
         if cell['retrieval'] != 'fts5' and not binding:
@@ -159,7 +176,8 @@ def live_generator(study, profiles, output, image, *, tokenizer=None, runtime=No
         if cell['skills'] and not config.get('skills_root'):
             raise ValueError('Missing pinned Skill root for requested arm')
         profile = Profile.model_validate(config | {'commit': task['base_commit'], 'issue': task['problem_statement'],
-            'hidden': sentinel, 'require_baseline_rejection': False, 'require_approval': False, 'allow_model': True,
+            'hidden': acceptance, 'require_baseline_rejection': public_check is not None,
+            'require_approval': False, 'allow_model': True,
             'workflow_backend': cell['scheduler'], 'retrieval': 'fts5', 'retrievalforge':
             (binding | {'mode': cell['retrieval']} if binding else None), 'retrieval_rounds': cell['retrieval_rounds'],
             'skills_mode': 'selected' if cell['skills'] else 'off', 'repair_limit': 2 if cell['repair'] else 0,

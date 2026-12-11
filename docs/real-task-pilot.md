@@ -18,6 +18,8 @@ Run the gold and empty controls in fresh directories. Score each arm with `--pre
 
 AgentForge uses its budgeted wave runner with the Verified manifest and `--split holdout`. Preview the run before supplying a public-only profile and authorizing inference with `--execute-authorized`.
 
+For development, an operator can add `"public_acceptance": {"path": "/public/repro.py", "sha256": "..."}` to a task profile. Use a small pytest test derived from the public issue. The runner requires baseline assertion failure and candidate success in its isolated acceptance step before exporting a patch. Put the same publicly derived check in the external baseline's final validation. Keep the official tests and reference patch in the independent scorer.
+
 ```sh
 python -m evaluation.effectiveness_runner /public/verified-manifest.json output/verified-plan.json \
   --split holdout --arm B --ids "$INSTANCE_ID"

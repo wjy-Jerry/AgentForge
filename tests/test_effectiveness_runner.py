@@ -102,6 +102,8 @@ def test_evaluation_keeps_structured_rejection_without_model_text(tmp_path, monk
                         lambda *_: SimpleNamespace(ledger=SimpleNamespace(), usage=lambda: None))
 
     def run_fixture(request, profile, workspace, emit, **kwargs):
+        assert profile.require_baseline_rejection
+        assert profile.hidden.read_text(encoding="utf-8") == check
         emit("repository_tool_finished", {
             "tool": "apply_patch", "error": "ValueError", "patch_reason": "missing_anchor",
             "path": "pkg/module.py", "old": "raw rejected model text",
@@ -112,8 +114,15 @@ def test_evaluation_keeps_structured_rejection_without_model_text(tmp_path, monk
 
     monkeypatch.setattr("harness.repository_workflow.run_repository", run_fixture)
     output = tmp_path / "runs"
-    generator = live_generator(study, {task: {"source": str(tmp_path / "source"), "write_roots": ["pkg"]}},
-                               output, "fixture-image")
+    check = "def test_reported_behavior():\n    assert False\n"
+    repro = tmp_path / "public.py"
+    repro.write_text(check, encoding="utf-8")
+    profile = {"source": str(tmp_path / "source"), "write_roots": ["pkg"],
+               "public_acceptance": {"path": str(repro), "sha256": hashlib.sha256(check.encode()).hexdigest()}}
+    generator = live_generator(study, {task: profile}, output, "fixture-image")
+    repro.write_text("changed after loading", encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256"):
+        live_generator(study, {task: profile}, output, "fixture-image")
     execute(study, tasks, output, generator)
     events_path, = (output / "events").glob("*.jsonl")
     raw = events_path.read_text(encoding="utf8")

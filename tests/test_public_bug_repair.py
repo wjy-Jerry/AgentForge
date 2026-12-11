@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from evaluation.public_bug_repair import anchored_edits, assertion_feedback
+from evaluation.public_bug_repair import anchored_edits, assertion_feedback, branch_hypotheses
 
 
 def test_line_range_stays_bound_to_displayed_source(tmp_path):
@@ -29,3 +29,12 @@ def test_line_range_stays_bound_to_displayed_source(tmp_path):
 def test_assertion_feedback_keeps_observed_value_before_runner_footer():
     output = "E   AssertionError: expected behavior; observed fallback\n" + "warning\n" * 1000
     assert assertion_feedback(output) == "E   AssertionError: expected behavior; observed fallback"
+
+
+def test_branch_hypothesis_stays_within_localized_terminal_branch(tmp_path):
+    source = "def f(a, b):\n    if a:\n        pass\n    elif b:\n        print(b)\n"
+    (tmp_path / "sample.py").write_text(source, encoding="utf-8")
+    excerpt = {"path": "sample.py", "start": 1, "text": source}
+    proposal, = map(json.loads, branch_hypotheses(tmp_path, [excerpt]))
+    assert proposal["edits"] == [{"path": "sample.py", "first": 4, "last": 4,
+                                  "replacement": "    if b:"}]

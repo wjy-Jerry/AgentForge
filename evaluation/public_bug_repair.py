@@ -143,8 +143,28 @@ def complete_functions(snapshot, location, symbols, *, limit=3):
     return result or location
 
 
+def branch_hypotheses(snapshot, excerpts):
+    """Suggest separating a terminal elif so verification can check independent execution."""
+    for path in dict.fromkeys(row["path"] for row in excerpts):
+        text = (snapshot / path).read_text(encoding="utf-8")
+        lines = text.splitlines()
+        for node in ast.walk(ast.parse(text)):
+            if not (isinstance(node, ast.If) and len(node.orelse) == 1
+                    and isinstance(node.orelse[0], ast.If) and not node.orelse[0].orelse):
+                continue
+            line = node.orelse[0].lineno
+            if not any(row["path"] == path and row["start"] <= line < row["start"] + len(row["text"].splitlines())
+                       for row in excerpts):
+                continue
+            original = lines[line - 1]
+            if original.lstrip().startswith("elif "):
+                replacement = re.sub(r"^(\s*)elif ", r"\1if ", original, count=1)
+                yield json.dumps({"edits": [{"path": path, "first": line, "last": line,
+                                             "replacement": replacement}]})
+
+
 def run(repository, issue, profile, backend, workspace, repro, generate, *,
-        attempts, deadline, method="structural", preferred_symbol=None):
+        attempts, deadline, method="structural", preferred_symbol=None, try_branches=False):
     if not 1 <= attempts <= 7:
         raise ValueError("Set between one and seven attempts")
     workspace.mkdir(parents=True, exist_ok=False)
@@ -214,11 +234,16 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
     }
     feedback = []
     seen_patches = set()
+    proposals = iter(branch_hypotheses(base, excerpts)) if try_branches else iter(())
     for attempt in range(1, attempts + 1):
         if deadline <= time.monotonic():
             return "timeout", None
         correction = {"prior_failures": feedback[-2:], "starting_point": "Original source excerpts above"}
-        reply = generate(SYSTEM, payload | (correction if feedback else {}))
+        reply = next(proposals, None) if attempt <= 3 else None
+        if reply is None:
+            reply = generate(SYSTEM, payload | (correction if feedback else {}))
+        else:
+            record("branch_hypothesis", attempt=attempt)
         try:
             proposal = anchored_edits(reply, base, excerpts, revision)
             changes = amend(base, repository.commit, {}, proposal, profile)

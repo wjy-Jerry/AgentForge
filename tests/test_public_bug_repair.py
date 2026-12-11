@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from evaluation.public_bug_repair import anchored_edits
+from evaluation.public_bug_repair import anchored_edits, assertion_feedback
 
 
 def test_line_range_stays_bound_to_displayed_source(tmp_path):
@@ -24,3 +24,8 @@ def test_line_range_stays_bound_to_displayed_source(tmp_path):
     assert "    value = 3\n    return value\n" in edit.new
     with pytest.raises(ValueError, match="within one displayed excerpt"):
         anchored_edits(reply(6, 6, "    return 9"), tmp_path, [excerpt], revision)
+
+
+def test_assertion_feedback_keeps_observed_value_before_runner_footer():
+    output = "E   AssertionError: expected behavior; observed fallback\n" + "warning\n" * 1000
+    assert assertion_feedback(output) == "E   AssertionError: expected behavior; observed fallback"

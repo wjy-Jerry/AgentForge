@@ -29,6 +29,13 @@ SYSTEM = (
 )
 
 
+def assertion_feedback(output):
+    """Keep the failing condition and observed values before any pytest footers."""
+    focused = [line for line in output.splitlines()
+               if line.startswith(("E ", "FAILED ", "> "))]
+    return "\n".join(focused)[:2600] if focused else output[:2600]
+
+
 class Span(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     path: str = Field(min_length=1, max_length=230)
@@ -202,13 +209,14 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
     revision = workspace_version(repository.commit, {})
     payload = {
         "issue": issue, "public_reproducer": raw_repro.decode("utf-8"),
-        "baseline_failure": before_data["output"][-2200:], "source_excerpts": numbered,
+        "baseline_failure": assertion_feedback(before_data["output"]), "source_excerpts": numbered,
     }
     feedback = []
     for attempt in range(1, attempts + 1):
         if deadline <= time.monotonic():
             return "timeout", None
-        reply = generate(SYSTEM, payload | ({"prior_failures": feedback[-2:]} if feedback else {}))
+        correction = {"prior_failures": feedback[-2:], "starting_point": "Original source excerpts above"}
+        reply = generate(SYSTEM, payload | (correction if feedback else {}))
         try:
             proposal = anchored_edits(reply, base, excerpts, revision)
             changes = amend(base, repository.commit, {}, proposal, profile)
@@ -217,7 +225,7 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
         except (ValueError, SyntaxError) as error:
             detail = getattr(error, "reason", str(error).splitlines()[0])
             record("patch_rejected", attempt=attempt, reason=detail)
-            feedback.append({"reason": detail})
+            feedback.append({"reason": detail, "rejected_proposal": reply[:1800]})
             continue
         draft = git_patch(base, changes)
         (workspace / f"attempt-{attempt}.patch").write_text(draft, encoding="utf-8", newline="\n")
@@ -227,7 +235,7 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
         after, after_data = reproduce(candidate)
         if not after.passed or after.counts.get("tests") != 1 or after.counts.get("skipped"):
             record("verify", attempt=attempt, reproduction=after_data)
-            feedback.append({"reason": "public_reproduction_failed", "output": after_data["output"],
+            feedback.append({"reason": "public_reproduction_failed", "output": assertion_feedback(after_data["output"]),
                              "rejected_patch": draft[:2200]})
             continue
         normal, normal_data = check(candidate, profile.test_selector)
@@ -235,6 +243,6 @@ def run(repository, issue, profile, backend, workspace, repro, generate, *,
         if normal.passed and normal.counts["tests"] - normal.counts["skipped"] >= (
                 regressions.counts["tests"] - regressions.counts["skipped"]):
             return "verified_public", draft
-        feedback.append({"reason": "public_regression", "output": normal_data["output"],
+        feedback.append({"reason": "public_regression", "output": assertion_feedback(normal_data["output"]),
                          "rejected_patch": draft[:2200]})
     return "no_verified_patch", None

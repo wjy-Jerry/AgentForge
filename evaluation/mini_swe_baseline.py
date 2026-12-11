@@ -12,6 +12,30 @@ import time
 from urllib.parse import urlsplit
 
 from evaluation.swe_lite_manifest import COMMIT, SECURITY_TERMS, prediction_rows
+from harness.repository_patch import PatchValidationError, assert_editable
+
+
+def candidate_prediction(task, patch, source, write_root):
+    row, = prediction_rows([task], {task["instance_id"]: patch}, "mini-swe-agent")
+    stats = subprocess.run(
+        ["git", "-C", str(source), "apply", "--numstat", "-z", "-"], input=patch,
+        check=True, capture_output=True, timeout=10,
+    ).stdout
+    entries = stats.rstrip(b"\0").split(b"\0")
+    for entry in entries:
+        columns = entry.split(b"\t", 2)
+        if len(columns) != 3 or not all(column.isdigit() for column in columns[:2]) or not columns[2]:
+            raise ValueError("Expected a textual Python source diff without rename or copy records")
+        assert_editable(columns[2].decode("utf-8"), (write_root,))
+    with tempfile.TemporaryDirectory() as checkout:
+        with tempfile.TemporaryFile() as archive:
+            subprocess.run(["git", "-C", str(source), "archive", task["base_commit"]],
+                           check=True, stdout=archive, timeout=20)
+            archive.seek(0)
+            subprocess.run(["tar", "-xf", "-", "-C", checkout], stdin=archive, check=True, timeout=20)
+        subprocess.run(["git", "apply", "--check", "-"], cwd=checkout, input=patch,
+                       check=True, capture_output=True, timeout=10)
+    return row
 
 
 def run(task, source, image, output, *, relay, calls, tools, seconds, selector, write_root):
@@ -92,11 +116,19 @@ def run(task, source, image, output, *, relay, calls, tools, seconds, selector, 
         except Exception as error:
             info = {"exit_status": type(error).__name__, "submission": ""}
         patch = info.get("submission", "").encode()
+        status = info.get("exit_status")
         if info.get("exit_status") == "Submitted" and patch:
-            row, = prediction_rows([task], {task["instance_id"]: patch}, "mini-swe-agent")
-            (output / "change.patch").write_bytes(patch)
-            (output / "predictions.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
-        result = {"reason": info.get("exit_status"), "tool_calls": len(events),
+            (output / "submitted.patch").write_bytes(patch)
+            try:
+                row = candidate_prediction(task, patch, source, write_root)
+            except PatchValidationError as error:
+                status = error.reason
+            except (ValueError, subprocess.CalledProcessError):
+                status = "invalid_candidate_patch"
+            else:
+                (output / "change.patch").write_bytes(patch)
+                (output / "predictions.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+        result = {"reason": status, "tool_calls": len(events),
                   "patch_emitted": (output / "change.patch").is_file()}
         (output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     finally:

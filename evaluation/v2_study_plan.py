@@ -5,7 +5,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from evaluation.swe_lite_manifest import COMMIT, PUBLIC_FIELDS, REPOSITORIES
+from evaluation.swe_lite_manifest import (
+    COMMIT, PUBLIC_FIELDS, REPOSITORIES, VERIFIED, VERIFIED_REVISION, VERIFIED_SHA256, verified_holdout,
+)
 
 
 ARMS = {'A': ('langgraph', 'fts5'), 'B': ('native', 'fts5'), 'C': ('langgraph', 'hybrid'),
@@ -15,14 +17,19 @@ ARMS = {'A': ('langgraph', 'fts5'), 'B': ('native', 'fts5'), 'C': ('langgraph', 
 def estimate(blob, *, calls, tokens, tools, seconds):
     source = json.loads(blob)
     tasks = source['tasks']
-    expected = {(repo, split): amount for repo in REPOSITORIES for split, amount in
-                [('development', 2), ('holdout', 4)]}
+    is_verified = source.get('dataset') == VERIFIED
+    cohorts = [('holdout', 1)] if is_verified else [('development', 2), ('holdout', 4)]
+    expected = {(repo, split): amount for repo in REPOSITORIES for split, amount in cohorts}
     groups = Counter((task['repo'], task['split']) for task in tasks)
     if groups != expected or len({task['instance_id'] for task in tasks}) != len(tasks):
         raise ValueError('Unexpected task identities or split')
     for task in tasks:
         if set(task) != {*PUBLIC_FIELDS, 'split'} or not COMMIT.fullmatch(task['base_commit']):
             raise ValueError('Manifest is unblinded or contains invalid task identity')
+    if is_verified and (source.get('revision') != VERIFIED_REVISION
+                        or source.get('source_parquet_sha256') != VERIFIED_SHA256
+                        or tasks != verified_holdout(tasks)):
+        raise ValueError('Verified wave requires the pinned, independent holdout manifest')
     if min(calls, tokens, tools, seconds) < 1:
         raise ValueError('Study limits must be positive')
     splits = {}

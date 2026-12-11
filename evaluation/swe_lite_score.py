@@ -99,9 +99,12 @@ def grade(arrow, manifest, ids, output, *, predictions=None, empty_control=False
     report = json.loads((output / f"{label}.agentforge-lite.json").read_text(encoding="utf-8"))
     resolved = set(report["resolved_ids"])
     completed = set(report["completed_ids"])
-    if not resolved <= completed <= set(ids):
+    submitted = {row["instance_id"] for row in normalized} if predictions is not None else set(ids)
+    if not resolved <= completed <= submitted:
         raise RuntimeError("Official grader reported task IDs outside the expected outcome")
     empty = set(report["empty_patch_ids"])
+    if not empty <= submitted or empty & completed:
+        raise RuntimeError("Official grader returned inconsistent empty-patch results")
     if empty_control and (resolved or completed or empty != set(ids)):
         raise RuntimeError("The official grader did not classify every empty prediction as empty")
     if predictions is None and not empty_control and resolved != set(ids):
@@ -109,7 +112,8 @@ def grade(arrow, manifest, ids, output, *, predictions=None, empty_control=False
     return {
         "dataset": manifest["dataset"],
         "dataset_revision": manifest["revision"],
-        "dataset_sha256": manifest.get("source_arrow_sha256") or manifest["source_parquet_sha256"],
+        "dataset_sha256": manifest["source_parquet_sha256" if manifest["dataset"] == VERIFIED
+                                   else "source_arrow_sha256"],
         "scorer": "swebench==4.1.0",
         "mode": "empty_control" if empty_control else "candidate" if predictions is not None else "gold_control",
         "arm": label,
@@ -117,8 +121,7 @@ def grade(arrow, manifest, ids, output, *, predictions=None, empty_control=False
         "completed_ids": sorted(completed),
         "resolved_ids": sorted(resolved),
         "empty_patch_ids": sorted(empty),
-        "missing_prediction_ids": sorted(set(ids) - {row["instance_id"] for row in normalized})
-        if predictions is not None else [],
+        "missing_prediction_ids": sorted(set(ids) - submitted),
         "resolved_rate": len(resolved) / len(ids),
     }
 

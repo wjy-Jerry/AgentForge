@@ -12,6 +12,7 @@ import time
 from evaluation.industry_study import MATRIX, plan
 from evaluation.phase6_store import ExperimentStore, _atomic
 from evaluation.swe_lite_manifest import SECURITY_TERMS, prediction_rows
+from evaluation.swe_lite_manifest import VERIFIED
 
 
 # The workflow uses the same handlers under each dispatcher. D is the shared control.
@@ -27,7 +28,9 @@ def digest(value):
 
 def wave(blob, split, arms, ids, tier):
     study = plan(blob)
-    tasks = {task['instance_id']: task for task in json.loads(blob)['tasks'] if task['split'] == split}
+    manifest = json.loads(blob)
+    verified = manifest.get('dataset') == VERIFIED
+    tasks = {task['instance_id']: task for task in manifest['tasks'] if task['split'] == split}
     if set(ids) - tasks.keys() or set(arms) - RUNNABLE - {'J-iterative'} or not 1 <= len(arms) <= 8:
         raise ValueError('Wave includes an unsupported arm or task')
     if len(set(ids)) != len(ids) or len(set(arms)) != len(arms) or not ids:
@@ -39,7 +42,8 @@ def wave(blob, split, arms, ids, tier):
             raise ValueError('Task is outside the approved coding study')
         for arm in sorted(arms):
             settings = study['arms']['D' if arm == 'J-iterative' else arm]
-            cells.append({'mode': 'live', 'study': 'effectiveness-lite', 'split': split, 'task_id': task, 'arm': arm,
+            cells.append({'mode': 'live', 'study': 'effectiveness-verified' if verified else 'effectiveness-lite',
+                          'split': split, 'task_id': task, 'arm': arm,
                           'repeat': 1, 'tier': tier, **settings, 'retrieval_rounds': 2 if arm == 'J-iterative' else 1,
                           'tool_calls': 24, 'seconds': 180, 'model_calls': calls, 'tokens': tokens})
     cost = {'calls': len(cells)*calls, 'tokens': len(cells)*tokens}
@@ -175,7 +179,8 @@ def live_generator(study, profiles, output, image, *, tokenizer=None, runtime=No
         deadline = time.perf_counter() + cell['seconds']
         model = model_for(profile, emit, deadline, ())
         model.ledger.global_budget, model.ledger.global_run_id = budget, run_id
-        request = RepositoryRunRequest(task='swe-lite', engine='adaptive', require_approval=False)
+        task_name = 'swe-verified' if cell['study'] == 'effectiveness-verified' else 'swe-lite'
+        request = RepositoryRunRequest(task=task_name, engine='adaptive', require_approval=False)
         try:
             result = run_repository(request, profile, output / 'work' / run_id, emit, backend=backend,
                                     model=model, remaining_seconds=max(0.01, deadline-time.perf_counter()))

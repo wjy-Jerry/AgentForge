@@ -112,6 +112,16 @@ def test_verified_selects_only_independent_holdout_and_revalidates_private_data(
     assert all(row["instance_id"].endswith("-verified") for row in manifest["tasks"])
     assert all("patch" not in row and "test_patch" not in row for row in manifest["tasks"])
     assert "test_patch" in load_scoring_rows(parquet, manifest).column_names
+    from evaluation import v2_study_plan
+    from evaluation.effectiveness_runner import wave
+
+    monkeypatch.setattr(v2_study_plan, "VERIFIED_SHA256", digest)
+    blob = json.dumps(manifest).encode()
+    instance = manifest["tasks"][0]["instance_id"]
+    study, _ = wave(blob, "holdout", ["B"], [instance], "tight")
+    assert study["cells"][0]["study"] == "effectiveness-verified"
+    with pytest.raises(ValueError, match="unsupported"):
+        wave(blob, "development", ["B"], [instance], "tight")
     manifest["tasks"][0]["problem_statement"] = "Tampered public input"
     with pytest.raises(ValueError, match="tasks differ"):
         load_scoring_rows(parquet, manifest)

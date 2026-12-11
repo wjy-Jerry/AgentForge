@@ -16,6 +16,13 @@ python -m evaluation.swe_lite_score \
 
 Run the gold and empty controls in fresh directories. Score each arm with `--predictions` and an independent output directory. Keep the full scorer logs in restricted storage. Include every enrolled ID in the denominator and record when a generator emits no patch, when a patch fails to apply, and when the official scorer completes without resolving the task. Put infrastructure failures in a separate column. The [official grader](https://github.com/SWE-bench/SWE-bench/blob/main/docs/guides/evaluation.md) applies the patch in an isolated test environment and evaluates both fail-to-pass and pass-to-pass tests.
 
+AgentForge uses its budgeted wave runner with the Verified manifest and `--split holdout`. Preview the run before supplying a public-only profile and authorizing inference with `--execute-authorized`.
+
+```sh
+python -m evaluation.effectiveness_runner /public/verified-manifest.json output/verified-plan.json \
+  --split holdout --arm B --ids "$INSTANCE_ID"
+```
+
 ## Comparison protocol
 
 Run one arm at a time behind the same metered relay. Bind the model weight digest, task identity and Git commit, issue text digest, generation image, public selector, patch scope, sampling parameters, total token cap, per-response cap, model call cap, tool cap, and wall-time limit. Preserve provider usage, candidate diffs, official grading receipts, per-tool duration, and each agent's trajectory.

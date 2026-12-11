@@ -84,6 +84,8 @@ The recovery adds `--empty-control` for the official empty-patch classification.
 
 The compatibility report records a four-cap replay, the actual input and output usage, same-task A/B/C comparisons and the compact planning diagnostic. [Model compatibility and benchmark evidence](docs/flagship/Model-Compatibility.md)
 
+The [real-task pilot protocol](docs/real-task-pilot.md) adds a separately pinned Verified holdout, shared scoring for both datasets, and an upstream mini-SWE-agent comparison runner.
+
 ## Scope and contributors
 
 The original hackathon team developed the application generator and initial agent orchestration. Later AgentForge work added repository-focused execution, context management, verification, and evaluation infrastructure with AI assistance. The original Git history identifies the contributors. [Team source](https://github.com/Tanlx473/2026CityUDGHackathon)

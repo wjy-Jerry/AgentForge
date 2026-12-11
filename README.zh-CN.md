@@ -13,3 +13,5 @@ AgentForge 为受控 Python 仓库任务提供原生和 LangGraph 调度、工�
 本地候选分支记录了真实 SWE-bench Lite 开发任务的失败链，并改进了规划协议、候选内部错误的修复分流、写动作恢复和评分分类。Docker runner 可以在操作员配置中显式要求 `runc` 或 `runsc`，并在指定 runtime 缺失时停止。Docker 配置提供受限执行，容器仍依赖宿主内核与守护进程的信任边界。
 
 [架构与复跑入口](docs/deep-harness.md) · [开发评测历史](docs/flagship/Model-Compatibility.md)
+
+[真实任务评测协议](docs/real-task-pilot.md)记录 Verified 留出集、两套数据共用的独立评分，以及 mini-SWE-agent 对照的运行方式。

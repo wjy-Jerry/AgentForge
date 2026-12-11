@@ -12,6 +12,12 @@ def classify(events):
         if kind in {'tool_failed', 'decision_failed', 'run_completed', 'budget_exhausted'}:
             reason = data.get('reason') or data.get('error') or data.get('budget') or kind
             counts[reason] += 1
+        elif kind == 'repository_tool_finished' and data.get('error'):
+            counts[data.get('patch_reason') or data['error']] += 1
+        elif kind == 'repository_diagnostic':
+            counts[data['kind']] += 1
+        elif kind == 'model_response_invalid':
+            counts['model_response_invalid'] += 1
         if kind == 'run_completed':
             terminal = data.get('status')
     return {'outcome': terminal, 'diagnoses': dict(counts)}

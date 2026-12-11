@@ -1,4 +1,4 @@
-"""Score pinned, blinded SWE-bench Lite predictions with the independent grader."""
+"""Score pinned Lite or Verified predictions with the independent grader."""
 
 from __future__ import annotations
 
@@ -10,25 +10,31 @@ from pathlib import Path
 import subprocess
 import sys
 
-from evaluation.swe_lite_manifest import COMMIT, PUBLIC_FIELDS, prediction_rows, public_tasks
+from evaluation.swe_lite_manifest import (
+    COMMIT, LITE, PUBLIC_FIELDS, VERIFIED, VERIFIED_REVISION, VERIFIED_SHA256,
+    prediction_rows, public_tasks, read_dataset, verified_holdout,
+)
 
 
 def load_scoring_rows(arrow, manifest):
-    import pyarrow as pa
-    from pyarrow import ipc
+    dataset = manifest.get("dataset")
 
     if (
-        manifest.get("dataset") != "SWE-bench/SWE-bench_Lite"
+        dataset not in {LITE, VERIFIED}
         or manifest.get("source_split") != "test"
         or not COMMIT.fullmatch(manifest.get("revision", ""))
     ):
-        raise ValueError("Expected a pinned SWE-bench Lite test manifest")
+        raise ValueError("Expected a pinned SWE-bench Lite or Verified test manifest")
     raw = arrow.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != manifest.get("source_arrow_sha256"):
+    digest = hashlib.sha256(raw).hexdigest()
+    digest_key = "source_parquet_sha256" if dataset == VERIFIED else "source_arrow_sha256"
+    if digest != manifest.get(digest_key):
         raise ValueError("Scoring dataset SHA-256 differs from the frozen manifest")
-    with pa.BufferReader(raw) as source, ipc.open_stream(source) as stream:
-        rows = stream.read_all()
-    if public_tasks(rows.select(list(PUBLIC_FIELDS)).to_pylist()) != manifest.get("tasks"):
+    if dataset == VERIFIED and (manifest["revision"] != VERIFIED_REVISION or digest != VERIFIED_SHA256):
+        raise ValueError("Verified data differs from the pinned dataset revision or SHA-256")
+    rows = read_dataset(raw, dataset)
+    select = verified_holdout if dataset == VERIFIED else public_tasks
+    if select(rows.select(list(PUBLIC_FIELDS)).to_pylist()) != manifest.get("tasks"):
         raise ValueError("Manifest tasks differ from the frozen dataset selection")
     return rows
 
@@ -101,8 +107,9 @@ def grade(arrow, manifest, ids, output, *, predictions=None, empty_control=False
     if predictions is None and not empty_control and resolved != set(ids):
         raise RuntimeError("Gold control did not resolve every selected task")
     return {
+        "dataset": manifest["dataset"],
         "dataset_revision": manifest["revision"],
-        "dataset_sha256": manifest["source_arrow_sha256"],
+        "dataset_sha256": manifest.get("source_arrow_sha256") or manifest["source_parquet_sha256"],
         "scorer": "swebench==4.1.0",
         "mode": "empty_control" if empty_control else "candidate" if predictions is not None else "gold_control",
         "arm": label,
@@ -110,13 +117,17 @@ def grade(arrow, manifest, ids, output, *, predictions=None, empty_control=False
         "completed_ids": sorted(completed),
         "resolved_ids": sorted(resolved),
         "empty_patch_ids": sorted(empty),
+        "missing_prediction_ids": sorted(set(ids) - {row["instance_id"] for row in normalized})
+        if predictions is not None else [],
         "resolved_rate": len(resolved) / len(ids),
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arrow", type=Path, required=True)
+    dataset = parser.add_mutually_exclusive_group(required=True)
+    dataset.add_argument("--arrow", dest="dataset_file", type=Path)
+    dataset.add_argument("--parquet", dest="dataset_file", type=Path)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--ids", nargs="+", required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -126,7 +137,7 @@ def main():
     inputs.add_argument("--predictions", type=Path)
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    summary = grade(args.arrow, manifest, args.ids, args.output,
+    summary = grade(args.dataset_file, manifest, args.ids, args.output,
                     predictions=args.predictions, empty_control=args.empty_control)
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary))

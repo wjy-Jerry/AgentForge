@@ -5,6 +5,7 @@ import pytest
 
 from evaluation.swe_lite_manifest import REPOSITORIES, public_tasks
 from evaluation.swe_lite_score import grade, load_scoring_rows
+from evaluation import swe_lite_manifest as manifests, swe_lite_score as scoring
 
 
 @pytest.fixture
@@ -84,3 +85,33 @@ def test_empty_control_requires_official_empty_classification(locked_dataset, tm
     result = grade(arrow, manifest, [instance], tmp_path / "empty", empty_control=True)
     assert result["empty_patch_ids"] == [instance]
     assert result["resolved_rate"] == 0
+
+
+def test_verified_selects_only_independent_holdout_and_revalidates_private_data(
+        locked_dataset, tmp_path, monkeypatch):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    arrow, lite = locked_dataset
+    original = load_scoring_rows(arrow, lite).to_pylist()
+    rows = original + [
+        row | {"instance_id": row["instance_id"] + "-verified"}
+        for row in original
+    ]
+    exclusion = tmp_path / "lite.json"
+    exclusion.write_text(json.dumps(lite), encoding="utf-8")
+    monkeypatch.setattr(manifests, "FROZEN_LITE", exclusion)
+    parquet = tmp_path / "verified.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), parquet)
+    digest = hashlib.sha256(parquet.read_bytes()).hexdigest()
+    monkeypatch.setattr(manifests, "VERIFIED_SHA256", digest)
+    monkeypatch.setattr(scoring, "VERIFIED_SHA256", digest)
+
+    manifest = manifests.build_manifest(parquet, manifests.VERIFIED, manifests.VERIFIED_REVISION)
+    assert manifest["counts"] == {"holdout": len(REPOSITORIES)}
+    assert all(row["instance_id"].endswith("-verified") for row in manifest["tasks"])
+    assert all("patch" not in row and "test_patch" not in row for row in manifest["tasks"])
+    assert "test_patch" in load_scoring_rows(parquet, manifest).column_names
+    manifest["tasks"][0]["problem_statement"] = "Tampered public input"
+    with pytest.raises(ValueError, match="tasks differ"):
+        load_scoring_rows(parquet, manifest)

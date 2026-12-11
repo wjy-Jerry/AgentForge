@@ -42,7 +42,8 @@ _BOUNDARY = (
 PLAN_STEP_IDS = (
     " Give each step a short ID such as step1 or step2. Use only ASCII letters, digits, "
     "underscores or hyphens, at most 24 characters. Put the description in goal. "
-    "Reference these same IDs in after."
+    "Use after=[] for the first step and after=[\"step1\"] to depend on it. "
+    "Put file paths only in paths and keep test commands and read-only investigation out of edit steps."
 )
 
 
@@ -59,7 +60,7 @@ class WorkItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,24}$")
     goal: str = Field(min_length=1, max_length=250)
-    after: list[str] = Field(max_length=3)
+    after: list[str] = Field(max_length=3, description="IDs of prerequisite edit steps, or [] for no prerequisites")
     paths: list[str] = Field(min_length=1, max_length=6)
 
 
@@ -74,10 +75,12 @@ class RepositoryPlan(BaseModel):
         remaining = {step.id: set(step.after) for step in self.steps}
         if len(remaining) != len(self.steps) or any(len(step.after) != len(set(step.after)) for step in self.steps):
             raise ValueError("Duplicate plan steps or dependencies.")
+        if any(parents - remaining.keys() for parents in remaining.values()):
+            raise ValueError("Each after entry must match a step id. Put file paths in paths. Use [] if independent.")
         while remaining:
             ready = {key for key, parents in remaining.items() if not parents}
             if not ready:
-                raise ValueError("Cyclic or unknown task dependency.")
+                raise ValueError("Cyclic task dependency. Order edits so each dependency can run first.")
             remaining = {key: parents - ready for key, parents in remaining.items() if key not in ready}
         return self
 
@@ -300,13 +303,21 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
         tool_id = state["tools"]
         emit("repository_tool_started", {"ordinal": tool_id, "tool": name, "target": target})
         begin = time.perf_counter()
+
+        def finish(**detail):
+            emit("repository_tool_finished", {
+                "ordinal": tool_id, "tool": name,
+                "duration_ms": round((time.perf_counter() - begin) * 1000), **detail,
+            })
+
         try:
             with observe('agentforge.repository.tool') as span:
                 if span is not None:
                     span.set_attribute('gen_ai.tool.name', name)
                 value = operation()
             guard()
-        except (RunCancelled, TimeoutError):
+        except (RunCancelled, TimeoutError) as error:
+            finish(error=type(error).__name__)
             raise
         except PatchValidationError as error:
             detail = {"error": "ValueError", "patch_reason": error.reason}
@@ -314,7 +325,7 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                 detail["path"] = error.path
             if isinstance(error, PatchAnchorError):
                 detail["anchor_reason"] = error.reason
-            emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, **detail})
+            finish(**detail)
             return detail
         except (ValueError, OSError, SyntaxError) as error:
             detail = {"error": type(error).__name__}
@@ -326,10 +337,9 @@ def run_repository(request: RepositoryRunRequest, profile: Profile, workspace: P
                         detail["path"] = error.filename
                 else:
                     detail["patch_reason"] = "patch_io_error" if isinstance(error, OSError) else "patch_validation_error"
-            emit("repository_tool_finished", {"ordinal": tool_id, "tool": name, **detail})
+            finish(**detail)
             return detail
-        emit("repository_tool_finished", {"ordinal": tool_id, "tool": name,
-                                          "duration_ms": round((time.perf_counter() - begin) * 1000)})
+        finish()
         return value
 
     def read_once(key, name, operation, *, target=None):
